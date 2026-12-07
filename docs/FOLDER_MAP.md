@@ -13,7 +13,7 @@ surfcore/
 ├── plugins/      DSH 插件（surfcore 合体插件：QQ 设置 + B站 + 桌宠 + 记忆）
 ├── dsh/          要装进 DSH 的 agent preset 权威源（qq-chat / qq-chat-v2）
 ├── mcp/          三个自研 MCP server（bili-inbox / qq-meme / self）
-├── patches/      对第三方插件包的本地补丁（4 个）+ 打补丁脚本
+├── patches/      对第三方插件包的本地补丁（5 个）+ 打补丁脚本
 ├── scripts/      安装、运维、测试脚本
 ├── public/       桥接自带控制台页面（console.html）
 ├── roles/        人格卡示例（旧布局，启动时自动迁移到 ~/.dsh/surfcore/characters/）
@@ -32,7 +32,7 @@ surfcore/
 | `plugins/surfcore/` | **DSH 合体插件**：QQ 设置窗口 + B站养鱼 + 双向记忆 + 身份对齐 + 鱼群保护 + 目的载体（QQ / 桌宠）+ 桌宠对话/语音 + token 额度 + 扩展/平台接口。含 `qq-mode` 命名空间、设置页 UI（`lib/client.js`）、两代 preset 行与 `qq-tool-restrict` 权威实现（在 `presets/` 里） | 改了要重装/重启 DSH。⚠️ 插件通过 `../../../src/*.js` **相对路径直接引用同仓库核心模块**（27 个文件），其中 `src/memory-card.js` 带 `?rev=` 缓存破坏后缀——热重载前要 bump |
 | `dsh/agent-presets/` | preset 的**权威源**（`qq-chat` / `qq-chat-v2`，各含 `agent.cordis.yml` + `preset.yml` + `qq-tool-restrict.mjs` 壳）。DSH 0.1.7 起 preset 以 bundle patch 形式安装，patch 由 `scripts/build-agent-preset-patches.mjs` 从这里生成到 `plugins/surfcore/presets/` | 改 preset 会影响所有人设行为；改完必须重新生成 patch（`npm run test:preset-patches` 会查） |
 | `mcp/` | **三个自研 MCP server**：`bili-inbox.js`（B站 @我/回复我 收件箱、私信、足迹、视频信息）、`qq-meme.js`（表情包搜图/收藏/发图/自拍/语音）、`self.js`（称呼表、成长档案、说话观察）。由 `scripts/setup-dsh.mjs` 挂进 DSH 的 `mcp-snowluma` / `mcp-bili-inbox` / `mcp-qq-meme` / `mcp-self` 等条目 | 只依赖 `@modelcontextprotocol/sdk` + `zod`；路径全部基于 `os.homedir()` 与仓库位置推导，**不含硬编码绝对路径** |
-| `patches/` | 对**第三方插件包**的本地改动（4 个）：`dsh-image-studio` 的 compose.js（指定服饰时不照搬参考图里的原有衣服）与 library.js（中文单字名判定）、`dsh-daily-schedule` 的 generate.js（模型超时/丢弃 reasoning/补穿搭）、`dsh-feiyu-mood` 的 widget.js（关掉右下角挂饰，用 stub 顶替）。附 `manifest.json` 与 `apply-patches.mjs`（支持 `--check` / `--revert`，幂等） | 目标包升级后补丁可能对不上，先跑 `node patches/apply-patches.mjs --check` |
+| `patches/` | 对**第三方插件包**的本地改动（5 个）：`dsh-image-studio` 的 compose.js（指定服饰时不照搬参考图里的原有衣服）与 library.js（中文单字名判定）、`dsh-daily-schedule` 的 generate.js（模型超时/丢弃 reasoning/补穿搭）、`dsh-feiyu-mood` 的 widget.js（关掉右下角挂饰，用 stub 顶替）、`universal-body-clock` 的 index.js（会话作用域 + 热重载容错）。附 `manifest.json` 与 `apply-patches.mjs`（支持 `--check` / `--revert`，幂等） | 目标包升级后补丁可能对不上，先跑 `node patches/apply-patches.mjs --check` |
 | `scripts/` | 安装 / 运维 / 测试脚本（见第二节） | 见第二节 |
 | `public/` | 浏览器静态资源：`console.html`（桥接自带控制台，默认 127.0.0.1:3100） | 目录里只应有这一个文件 |
 | `roles/` | 人格卡示例（`roles/*.md`）。角色人格系统启动时会自动迁移到 `~/.dsh/surfcore/characters/<id>/persona.md`；设置页「角色」页仍可查看/编辑当前人格卡 | 用户内容，别乱动 |

@@ -1,4 +1,4 @@
-# Stop the QQ bridge (optionally SnowLuma too).
+﻿# Stop the QQ bridge (optionally SnowLuma too).
 #
 # Usage:
 #   powershell -File scripts\stop-qq-bot.ps1          # bridge only

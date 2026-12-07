@@ -1,0 +1,243 @@
+# 装一整套「大肥鱼」（给 AI 执行的清单）
+
+> **这份文档是给 AI 看的，不是给人看的。**
+> 用法：把人这一节以下的全部内容整段贴给对方的 DSH，让它照着做。
+> 人只需要在它停下来时回答两件事：**你的 QQ 号**、**要放行哪些群**。
+
+---
+
+```
+帮我在这台 Windows 机器上装一整套 QQ 陪伴 AI（代号「大肥鱼」）。
+这是 11 个第三方插件 + 1 个主程序 SurfCore 的组合。
+
+规则：
+- 严格按下面的顺序做，一步做完再下一步。
+- 每步结束把结果说给我听（成功/失败 + 关键输出一行）。
+- 任何一步失败就停下来，把完整报错原文贴给我，不要自己猜着改、不要换方案硬试。
+- 不要执行 git commit / git push。
+- 不要替我安装、自动登录或代扫码 SnowLuma（第三方专有程序，EULA §5.4 禁止代装）。
+- 不要动 %USERPROFILE%\.dsh 里其它 profile 的任何东西。
+- 除了下面明确要求改的 config.json 字段，不要覆盖我已有的配置。
+
+==================== 第 0 步：先检查环境 ====================
+
+跑这几条，把结果贴给我：
+
+  node -v
+  git --version
+  npx --version
+
+要求：
+- Node 必须 >= 22.13。低于这个版本就停下，告诉我先升级 Node。
+- git 没有的话告诉我，我改用 zip 方案（见最后一节「没有 git 怎么办」）。
+- DSH 版本要在 0.2.1-rc.2 或更新（设置 → 关于 里能看到）。
+- 确认 SnowLuma 已经装好并且登录了 QQ：
+      netstat -ano | findstr "3000 3001"
+  如果 3000/3001 没有在监听：停下来告诉我，让我自己先装 SnowLuma 并扫码登录。
+  你不要替我装、不要替我扫码。
+
+==================== 第 1 步：装 11 个第三方插件 ====================
+
+用你的 plugin_manager 工具，action=install_bundle，target 依次用下面这 11 个值。
+**顺序不要改**（后两个补丁依赖前面装的包）。
+
+  1.  dsh-meme@0.1.86
+  2.  dsh-memewiki@github:thawline/dsh-memewiki#588ec315a3c231e38e59ee00a79316d8eea2b3cb
+  3.  dsh-feiyu-mood@0.9.6
+  4.  dsh-breeze-claim@github:mi-tuan/dsh-breeze-claim
+  5.  dsh-pet@0.4.13
+  6.  billion-context@0.1.218
+  7.  dsh-image-studio@github:aa1355721445-lgtm/dsh-image-studio#fbd8f662f29546c2574a21f8c17ae1bc68c9498a
+  8.  dsh-daily-schedule@github:aa1355721445-lgtm/dsh-daily-schedule#eb6335a7e621add197c355ca4a48ea8231e3dcd3
+  9.  dsh-fish-ears@github:751969653/dsh-fish-ears
+  10. dsh-fish-mouth@github:751969653/dsh-fish-mouth
+  11. universal-body-clock@github:zxhahhhh/universal-body-clock
+
+注意事项：
+- 版本号是 pin 死的，不要「顺手升到最新」。第 7、8 个后面要打补丁，补丁是按这两个
+  commit 写的，换版本会打不上。
+- 如果某个包报「版本不满足 DSH 要求」，把报错原文贴给我，不要自己改版本号。
+- 如果 plugin_manager 工具不在你的工具列表里：改成用 DSH 界面装（设置 → 插件 → 添加插件），
+  或者让我手动装。做完告诉我你用了哪种方式。
+- 装完用 plugin_manager action=list_bundles 确认这 11 个都在、且 enabled=true。
+
+==================== 第 2 步：装主程序 SurfCore ====================
+
+cd 到用户主目录（$env:USERPROFILE），然后：
+
+  git clone --depth 1 https://github.com/751969653/dsh-surfcore.git
+  cd dsh-surfcore
+  npm install
+
+说明：
+- 如果目录已经存在，用 git pull --ff-only，不要删了重来。
+- npm install 如果因为网络失败，先执行
+      npm config set registry https://registry.npmmirror.com
+  再重试一次。
+- npm install 会自动跑 postinstall（修补 @snowluma/sdk 的 ESM 打包 bug）。
+  输出里出现 "[patch-snowluma] ... 合计 N 个文件" 就是正常的。
+- **必须在这个仓库根目录做**，不要只把 plugins/surfcore 拷出去单独装 ——
+  那个插件里有 27 处 ../../../src/*.js 的相对引用，离开仓库根就找不到模块。
+
+==================== 第 3 步：把它接进 DSH ====================
+
+  node scripts/setup-dsh.mjs
+
+它自己判断用哪个 profile，不要给它加参数。
+它会做四件事：
+  a) 把仓库里的 qq-chat / qq-chat-v2 两套 agent preset 装进去
+  b) 往 profile 的 cordis.patch.yml 写 6 个 MCP server
+  c) 把 surfcore 这个 bundle 接进 profile
+  d) 尝试跑 dsh plugin install
+
+最后一行出现 "Done. Restart DSH" 就算成功。
+把输出里提到的 profile 名字记下来，下一步要用。
+
+==================== 第 4 步：打 5 个补丁 ====================
+
+  node patches/apply-patches.mjs
+
+这是把对第三方插件包的 5 处本地改动补回去（因为 npm/dsh 重新解包会覆盖掉）。
+它会打印 5 行，每行是「已打补丁」或「已就绪」，最后一行 "全部就绪"。
+
+先跑一次只检查不改文件：
+
+  node patches/apply-patches.mjs --check
+
+如果某一行显示「对不上」或「目标文件不存在」，把那一行贴给我 ——
+说明那个包没装上，或者版本不对，回到第 1 步查。
+
+补丁清单（给你理解用，不用你手动改）：
+  - dsh-image-studio/lib/compose.js   指定服饰时，参考图里人物自带的衣服不许照搬
+  - dsh-image-studio/lib/library.js   中文单字名判定收紧（防「锅」误命中「大锅」）
+  - dsh-daily-schedule/lib/generate.js 日程生成重写（模型超时/丢 reasoning/补穿搭）
+  - dsh-feiyu-mood/assets/widget.js   关掉右下角心情挂饰（原文件存为 .bak-disabled）
+  - universal-body-clock/index.js     会话作用域 + 热重载容错
+
+注意：补丁是打在 profile 的 node_modules 上的。
+以后每次重装依赖（npm install / dsh plugin install）之后都要重跑一次这个脚本。
+
+==================== 第 5 步：改配置（只改这 4 处） ====================
+
+在仓库根目录：
+
+  copy config.example.json config.json
+
+然后用你打开文件的能力编辑 config.json，只改这 4 处，其它键一律不要动：
+
+  a) snowluma.wsUrl      → 你的 SnowLuma OneBot WebSocket 地址（默认 ws://127.0.0.1:3001）
+     snowluma.httpUrl    → 你的 SnowLuma HTTP 地址（默认 http://127.0.0.1:3000）
+     snowluma.accessToken → 你的 SnowLuma access token
+     （HTTP 和 WS 的端口/令牌可能是两个不同的值，以 SnowLuma 配置里显示的为准）
+
+  b) ownerQQ             → 我的 QQ 号（问我）
+
+  c) allow.private       → 允许她响应的私聊 QQ 号数组，先填 [我的QQ号]
+     allow.groups        → 允许她响应的群号数组，先填 []（问我要放行哪些群再填）
+     **注意：白名单为空 = 谁都不响应，不是全放行。**
+
+  d) consoleToken        → 留空字符串 ""，第一次启动会自动生成到 state/console-token
+
+改完把 config.json 里 ownerQQ 和 allow 两段贴给我核对（其它字段不要贴）。
+
+==================== 第 6 步：自检 ====================
+
+  node scripts/test-version.mjs
+  node scripts/detect-profile.mjs
+
+然后读取 %USERPROFILE%\.dsh\profiles\<第3步的 profile>\package.json，
+确认 dsh.profile.bundles 数组里有 "surfcore"。
+再确认同一个文件里 dependencies 有 "surfcore" 且值是 link: 开头。
+
+==================== 第 7 步：停在这里，剩下的必须我自己做 ====================
+
+你要停下来，明确告诉我「下面这些我不能代做」：
+
+  1. 完全退出 DSH 再重新打开（是重启进程，不是刷新页面）。
+     不重启的话新 preset 和 MCP 都不会加载。
+
+  2. 打开 DSH → 设置 → SurfCore → 诊断 → 点「一键安装（全部）」。
+     这一步会在 DSH 里装上 SurfCore 自己的设置界面和控制台。
+
+  3. 在设置页里补我自己的东西：
+     - SnowLuma 连接（如果第 5 步没填对）
+     - 人格卡 / 角色设定
+     - 语音包（可选，几百 MB，要我自己决定下不下）
+     - 桌宠（可选，要我自己选 electron.exe 或安装包）
+
+  4. 去群里 @ 她 验证。
+
+==================== 装完自检清单 ====================
+
+全部做完后，逐条确认并把结果告诉我：
+
+  [ ] 11 个插件都 enabled=true
+  [ ] profile 的 bundles 里有 surfcore
+  [ ] 6 个 MCP 都在（mcp-snowluma / mcp-snowluma-host / mcp-web-search-safe
+      / mcp-bili-inbox / mcp-qq-meme / mcp-self）
+  [ ] patches/apply-patches.mjs --check 输出「全部就绪」
+  [ ] config.json 的 4 处已填
+  [ ] DSH 已重启
+  [ ] 设置 → SurfCore 页面能打开
+
+==================== 如果失败，按这个格式回报 ====================
+
+1. 卡在第几步
+2. 完整报错原文（不要截断、不要改写）
+3. node -v 的输出
+4. node scripts/detect-profile.mjs 的输出
+5. %USERPROFILE%\.dsh\surfcore\plugin.log 的最后 10 行
+
+不要自己猜原因、不要换别的方案硬试。把上面的信息给我，我来判断。
+```
+
+---
+
+## 没有 git 怎么办
+
+第 2 步改成下载 zip：
+
+```
+https://github.com/751969653/dsh-surfcore/archive/refs/heads/main.zip
+```
+
+解压到 `%USERPROFILE%\dsh-surfcore`，然后从第 2 步的 `npm install` 继续。
+（注意：zip 里没有 `.git`，以后没法 `git pull` 升级，只能重新下 zip 覆盖。）
+
+## 常见失败对照
+
+| 症状 | 原因 | 怎么办 |
+| --- | --- | --- |
+| `Cannot find module '@deepseek-ai/schemastery'` | 先跑了 `setup-dsh.mjs` 后跑 `npm install`，顺序反了 | 重跑一次 `npm install`，再重跑 `setup-dsh.mjs`，再重启 DSH |
+| `cannot resolve profile bundle` | bundle 接进去了但没装依赖 | 跑一次 `npm install`，再重启 DSH |
+| 插件装上了但设置里没有对应页面 | 没重启 DSH，或 bundle 的 `enabled=false` | 重启 DSH；用 `list_bundles` 看 enabled |
+| 补丁打不上（对不上） | 那个包的版本变了 | 回到第 1 步确认版本号是 pin 死的那串 |
+| 白名单填了还是不理我 | 填的是昵称不是 QQ 号，或群里没勾 | 私聊用 QQ 号；群要填群号 |
+| 连不上 QQ，控制台显示「未连接」 | SnowLuma 没开，或 wsUrl/token 不对 | 先确认 3000/3001 在监听；再核对 config.json |
+| 重启后设置页白屏 | 端口变了，Cookie 绑的是旧 host:port | 关掉 DSH 重开；或用 `start-with-dsh-port.bat` 启动 |
+| 桌宠起不来 | 没选 electron.exe 或安装包 | 设置 → 桌宠 → 选目录；不想要就跳过 |
+
+## 这些插件分别是干什么的
+
+| 插件 | 作用 |
+| --- | --- |
+| `surfcore`（主程序） | QQ ↔ DSH 桥接、B站、桌宠、记忆卡、语音链、控制台 |
+| `dsh-meme` | 表情包：输入框一键发图、AI 学图、多图库 |
+| `dsh-memewiki` | 梗百科 6792 条词库，遇到不懂的词自动查 |
+| `dsh-feiyu-mood` | 心情系统：每轮自动判断情绪涨跌 |
+| `dsh-breeze-claim` | BreezeBlue 每日免费积分一键领取 |
+| `dsh-pet` | 桌面上的蓝色大肥鱼（会溜达、会碎碎念） |
+| `billion-context` | 上下文压缩，长会话省 token |
+| `dsh-image-studio` | 生图工作室：人物/服饰/场景/道具参考库 + 生图 API |
+| `dsh-daily-schedule` | 每日日程：生成她这一天在干什么、穿什么，注入对话 |
+| `dsh-fish-ears` | 耳朵：语音转写（本地离线 + 云端兜底 + B站视频音轨） |
+| `dsh-fish-mouth` | 嘴巴：TTS 出声（需要自己准备 voxd + Breeze key） |
+| `universal-body-clock` | 身体：十二格、八维、欲望、情绪、距离 |
+
+**可选前置**（不装也能用，装了才有对应功能）：
+
+- `dsh-fish-ears` 需要 **ffmpeg**（唯一硬依赖）。缺的话在 DSH 里说「帮我装一下 ffmpeg」。
+- `dsh-fish-mouth` 需要 **voxd**（本地 TTS 服务，Python）和 **Breeze API key**（`brz_` 开头）。
+  这两个都**不自带**，得自己准备；没有就跳过，其它功能不受影响。
+- `dsh-image-studio` 需要自己的**生图 API key**（设置页里填）。
+- `billion-context` 会替换默认的上下文压缩行为，属预期。

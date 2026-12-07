@@ -127,6 +127,15 @@ Say "  使用 profile：$profile"
 if ($LASTEXITCODE -ne 0) { Bad "注册失败：可在 $Dir 下手动跑 node scripts\setup-dsh.mjs $profile" }
 else { Ok '已注册' }
 
+# ── 4.5 补丁 ──────────────────────────────────────────────
+Step '4.5' '给第三方插件打本地补丁'
+Push-Location $Dir
+try {
+  & $nodeExe (Join-Path $Dir 'patches\apply-patches.mjs')
+  if ($LASTEXITCODE -ne 0) { Bad '补丁没打全：先确认上面第 1 步那些插件都装好了，再重跑 node patches\apply-patches.mjs' }
+  else { Ok '补丁已就绪（重装依赖后要再跑一次）' }
+} finally { Pop-Location }
+
 # ── 5. 配置 ───────────────────────────────────────────────
 Step 5 '生成本地配置'
 $cfg = Join-Path $Dir 'config.json'

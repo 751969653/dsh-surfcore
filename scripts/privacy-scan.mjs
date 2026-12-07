@@ -52,7 +52,10 @@ const DEFAULT_RULES = {
     // 报它属于纯粹的噪音（会让整个扫描被无视）。所以只报"含非 hex 字符的长串"。
     { name: '疑似令牌/密钥（高熵串）', pattern: '(?<![0-9a-zA-Z])[0-9a-zA-Z_-]{32,}(?![0-9a-zA-Z])', flags: '', requireNonHex: true },
     // 凭据赋值：**空值/占位符不算**（`accessToken: ''` 是模板常态，报它只会制造噪音）。
-    { name: '疑似凭据赋值（有实际值）', pattern: '(?:access[_-]?token|api[_-]?key|password|passwd|secret)["\']?\\s*[:=]\\s*["\']?[A-Za-z0-9_\\-./+=]{12,}', flags: 'i' },
+    // 2026-12-07 收紧：原来不要求引号，于是 `password = snowWebuiPass`、`apiKey: profile.apiKey`
+    // 这类**变量传递**也被当成字面量报了出来（4 条全是误报）。真正的凭据在源码里一定是
+    // **字符串字面量**，所以这里要求右值被引号包住。这样 `apiKey: 'sk-test-secret'` 照样能抓到。
+    { name: '疑似凭据赋值（有实际值）', pattern: '(?:access[_-]?token|api[_-]?key|password|passwd|secret)["\']?\\s*[:=]\\s*["\']([A-Za-z0-9_\\-./+=]{12,})["\']', flags: 'i' },
     { name: '私钥头', pattern: '-----BEGIN [A-Z ]*PRIVATE KEY-----', flags: '' },
     { name: '带凭据的 URL', pattern: 'https?://[^/\\s:@]+:[^/\\s:@]+@', flags: 'i' },
   ],

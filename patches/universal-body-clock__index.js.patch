@@ -1,0 +1,127 @@
+diff --git a/index.js b/index.js
+--- a/index.js
++++ b/index.js
+@@ -30,6 +30,33 @@ export const inject = ['tools', 'systemPrompt', 'webServer']
+ const ROOT = dirname(fileURLToPath(import.meta.url))
+ const CONFIG_PATH = join(ROOT, 'config', 'body.json')
+ const STATE_DIR = join(homedir(), '.dsh', 'worlds', 'default', 'me')
++/**
++ * 作用域（2026-12-01 加）：只在这些会话上注入身体、落账。
++ * 这份插件默认「整个 DSH 就一个身体、一对人」，可我们这儿一个 DSH 里跑着好几个会话
++ * （主人私聊、群、别人的私聊、B站 生物钟、lead 自己的会话），全都挂上就会出事：
++ * 别人拍一下头，也会写进她的身体账本。所以把会话列在这里，只认这几间。
++ * 文件不存在或 sessions 为空 = 不限制（回到原来的全局行为）。
++ */
++const SCOPE_PATH = join(ROOT, 'config', 'scope.json')
++let scopeCache = { at: -1, ids: new Set() }
++function scopeIds() {
++  try {
++    const at = statSync(SCOPE_PATH).mtimeMs
++    if (at !== scopeCache.at) {
++      const raw = JSON.parse(readFileSync(SCOPE_PATH, 'utf8').replace(/^\uFEFF/, ''))
++      const list = Array.isArray(raw?.sessions) ? raw.sessions : []
++      scopeCache = { at, ids: new Set(list.map(String).filter(Boolean)) }
++    }
++  } catch {
++    scopeCache = { at: -1, ids: new Set() }
++  }
++  return scopeCache.ids
++}
++function inScope(...ids) {
++  const set = scopeIds()
++  if (!set.size) return true
++  return ids.filter(Boolean).some((id) => set.has(String(id)))
++}
+ const STATE_PATH = process.env.BODY_CLOCK_STATE || join(STATE_DIR, 'body-clock.json')
+ const API_PATH = '/api/body-clock'
+ const BAK_PATH = STATE_PATH + '.bak'
+@@ -2450,7 +2477,11 @@ function sigOf(s) {
+  * POST 在门外就回了 405，开关点一辈子也点不动。
+  */
+ function apiRoute(ctx) {
+-  return ctx.webServer.register({
++  // 热重载时旧实例的 /api/body-clock 常常还挂在 webServer 上（DSH 卸载插件不回收 exact 路由），
++  // 直接再注册会报 duplicate exact route、整个插件起不来。撞上了就沿用旧那条——
++  // 它读写的是同一份账本，行为一样；等下次重启 DSH 就干净了。
++  try {
++    return ctx.webServer.register({
+     kind: 'exact',
+     path: API_PATH,
+     handler(req, res) {
+@@ -2546,6 +2577,11 @@ function apiRoute(ctx) {
+       })
+     },
+   })
++  } catch (err) {
++    const msg = String((err && err.message) || err)
++    if (msg.includes('duplicate') || msg.includes('already')) return () => {}
++    throw err
++  }
+ }
+ 
+ // ---------------------------------------------------------------- 注进节流
+@@ -3704,7 +3740,8 @@ function rememberMessageId(id) {
+ 
+ export function apply(ctx) {
+   tools(ctx)
+-  apiRoute(ctx)
++  // 放进 effect：插件被卸载时把路由摘掉，别再漏水（以前直接调用，卸载后路由还挂着）
++  ctx.effect(() => apiRoute(ctx))
+ 
+   // 自己发完一条，先把正文收着。话一发出就读没意义——这一轮已经发出去了；
+   // 等他的下一条进来再结账，账才跟着下一轮一起递到眼前。
+@@ -3713,6 +3750,8 @@ export function apply(ctx) {
+     const text = messageText(event.data?.message)
+     const id = session?.id || ''
+     if (!text || !id) return
++    // 不在作用域里的会话（别人的私聊、群、B站、lead 自己的会话）不记她的尾巴话
++    if (!inScope(id)) return
+     // 一回合可能发好几条，一条都别丢。都收着，等下一条进来一起结。
+     const slot = lastReplyBySession.get(id) ?? { texts: [], at: 0 }
+     slot.texts = [...slot.texts, text].slice(-4)
+@@ -3728,8 +3767,10 @@ export function apply(ctx) {
+   ctx.on('agent/inbox/claimed', ({ agent, message }) => {
+     lastInboxAt = Date.now()
+     rememberMessageId(message?.id)
+-    const id = agent?.id || ''
+-    const last = lastReplyBySession.get(id)
++    // 会话 id 优先取 agent.session.id（回复是按 session 收的），取不到再退回 agent.id
++    const id = String(agent?.session?.id || agent?.id || '')
++    if (!inScope(id, agent?.id)) return
++    const last = lastReplyBySession.get(id) ?? lastReplyBySession.get(String(agent?.id || ''))
+     const his = messageText(message)
+     if (!last && !his) return
+     if (last) lastReplyBySession.delete(id)
+@@ -3767,6 +3808,7 @@ export function apply(ctx) {
+     const msg = event.data?.message
+     const his = messageText(msg)
+     if (!his) return
++    if (!inScope(session?.id)) return
+     if (Date.now() - lastInboxAt < 60 * 1000) return
+     if (!rememberMessageId(msg?.id ?? event.data?.id)) return
+     const state = load()
+@@ -3781,11 +3823,23 @@ export function apply(ctx) {
+ 
+   ctx.on('agent/created', ({ agent }) => {
+     if (!agent?.ctx?.systemPrompt) return undefined
++    // 只有作用域里的会话才把身体递到眼前（别人的私聊、群、B站、lead 的会话都不递）
++    if (!inScope(agent?.session?.id, agent?.id)) return undefined
+     const memo = { sig: '', fullAt: 0 }
+     return agent.ctx.systemPrompt.context({
+       name: 'body-clock-now',
+       order: 10340,
+-      text: () => injectText(load(), memo),
++      // 每轮现查一遍作用域：这样已经在跑的会话（插件重载前就建好的 agent）也能立刻受控，
++      // 不用等它重建。不在名单里就返回空串，等于没注入。
++      text: (assembly) => {
++        try {
++          const sid = assembly?.agent?.session?.id || agent?.session?.id || agent?.id || ''
++          if (!inScope(sid)) return ''
++          return injectText(load(), memo)
++        } catch {
++          return ''
++        }
++      },
+       interpolate: false,
+     })
+   })

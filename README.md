@@ -1,4 +1,4 @@
-﻿# SurfCore — 给 DSH agent 一个真实的身份：QQ × B站 × 桌宠
+# SurfCore — 给 DSH agent 一个真实的身份：QQ × B站 × 桌宠
 
 **中文** | [English](README.en.md)
 
@@ -24,6 +24,10 @@
 
 > 帮我安装 https://github.com/751969653/dsh-surfcore ，按 README 的步骤来。
 
+**只想装 SurfCore 本体** → 按下面这几步就行。
+**想连 QQ 陪伴那一整套一起装**（11 个第三方插件 + 5 个补丁 + 配置）→ 直接把
+[`docs/guides/AGENT-INSTALL-ALL.md`](docs/guides/AGENT-INSTALL-ALL.md) 整段贴给 AI，它会一步步做完。
+
 **顺序很重要**（DSH 常常先 install_bundle、后装依赖，结果激活时报 `Cannot find module '@deepseek-ai/schemastery'`）：
 
 1. `npm install`（没有 npm 就用 DSH 自带的 pnpm：`~/.dsh/dsh-runtimes/.../pnpm/bin/pnpm.cjs`）
@@ -34,7 +38,7 @@
 
 两个实测踩过的点（v0.4.5）：
 
-- **必须从仓库根目录安装**：插件里有 19 处 `../../../src/xxx.js`（人设、存储、token 预算等），
+- **必须从仓库根目录安装**：插件里有 27 处 `../../../src/xxx.js`（人设、存储、token 预算等），
   只装 `plugins/surfcore` 会去找 `D:/work/src/...` 然后报模块不存在。
 - **装完要刷新页面**（F5）或重启 DSH：客户端模块图是页面加载时的快照，新 bundle 要重新拉，
   否则设置里暂时看不到 SurfCore —— 不是装坏了。
@@ -43,7 +47,7 @@
 
 ```powershell
 git clone --depth 1 https://github.com/751969653/dsh-surfcore.git
-cd surfcore
+cd dsh-surfcore
 npm install
 node scripts/setup-dsh.mjs      # 自动判断 DSH 用的 profile，不用填
 ```
