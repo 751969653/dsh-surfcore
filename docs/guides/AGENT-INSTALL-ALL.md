@@ -39,7 +39,7 @@
 ==================== 第 1 步：装 11 个第三方插件 ====================
 
 用你的 plugin_manager 工具，action=install_bundle，target 依次用下面这 11 个值。
-**顺序不要改**（后两个补丁依赖前面装的包）。
+**顺序不要改**（第 7、8、11 个后面要打补丁，补丁是按这些版本写的）。
 
   1.  dsh-meme@0.1.86
   2.  dsh-memewiki@github:thawline/dsh-memewiki#588ec315a3c231e38e59ee00a79316d8eea2b3cb
