@@ -1,0 +1,13 @@
+diff --git a/lib/library.js b/lib/library.js
+--- a/lib/library.js
++++ b/lib/library.js
+@@ -435,7 +435,8 @@ export function mentionedIn(category, textValue, lib = scanAll()) {
+   for (const e of lib[category] || []) {
+     const names = [e.name, ...e.aliases].map((n) => String(n).trim()).filter(Boolean)
+     const ok = names.some((n) => {
+-      if (CJK.test(n)) return hay.includes(n)
++      // 单字中文名（如「锅」）太容易误命中「大锅」这种词，至少两个字才算提到
++      if (CJK.test(n)) return n.length >= 2 && hay.includes(n)
+       if (n.length < 3) return false
+       const re = new RegExp(`(^|[^a-z0-9])${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`)
+       return re.test(low)

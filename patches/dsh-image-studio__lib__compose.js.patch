@@ -1,0 +1,40 @@
+diff --git a/lib/compose.js b/lib/compose.js
+--- a/lib/compose.js
++++ b/lib/compose.js
+@@ -194,9 +194,14 @@ export function compose(args, cfg, lib = scanAll(), presets = getPresets(), opts
+   // ---- 写提示词 ----
+   const loose = cfg.compose.identityOnly !== false
+   const single = characters.length === 1 ? characters[0] : null
++  // 指定了服饰时：人物参考图（三视图/立绘）里原有的衣服绝不能照搬，否则会把人物自带的默认服装一起画进去
++  // （2026-12-07：中午吃面、电影院两张自拍都穿成了设定里的紫纱长裙，就是这么来的）
++  const wearHint = outfits.length
++    ? '参考图里的姿势、表情、视角、背景，以及人物身上原有的衣服一律不要照搬——穿什么只看【服饰】条目。'
++    : '参考图里的姿势、表情、视角和背景都不要照搬。'
+   const hint = loose
+     ? {
+-      characters: '只用来确定长相：脸型五官、发型发色、瞳色、体型比例和标志性特征。参考图里的姿势、表情、视角和背景都不要照搬。',
++      characters: `只用来确定长相：脸型五官、发型发色、瞳色、体型比例和标志性特征。${wearHint}`,
+       outfits: single ? `只参考服装设计（款式、颜色、材质、细节），穿在「${single.name}」身上，随动作自然起褶变形。` : '只参考服装设计（款式、颜色、材质、细节），随人物动作自然起褶变形。',
+       scenes: '只参考空间、陈设、配色与风格；镜头角度和取景按上面的描述重新安排。',
+       props: '只参考外形、材质与配色。',
+@@ -238,14 +243,17 @@ export function compose(args, cfg, lib = scanAll(), presets = getPresets(), opts
+       noImage.push(`${CATEGORY_LABEL[e.category]}「${e.name}」：${desc || '（无描述）'}`)
+       continue
+     }
+-    lines.push(`${range(cnt)}：${CATEGORY_LABEL[e.category]}「${e.name}」——${hint[e.category]}${desc ? `\n  外观：${desc}` : ''}`)
++    lines.push(`${range(cnt)}：${CATEGORY_LABEL[e.category]}「${e.name}」——${hint[e.category]}${desc ? `\n  外观：${desc}${e.category === 'characters' && outfits.length ? '（这段里的默认服装本张不适用，穿着以【服饰】条目为准）' : ''}` : ''}`)
+   }
+   if (lines.length) parts.push(`【参考图说明（按上传顺序编号）】\n${lines.join('\n')}`)
+   if (noImage.length) parts.push(`【没有参考图、只按文字描述的元素】\n${noImage.join('\n')}`)
+   if (lines.length) {
++    const wearTail = outfits.length
++      ? `衣服只按【服饰】条目「${outfits.map((o) => o.name).join('、')}」来画，人物参考图里原来那套衣服不要出现在画面里。`
++      : ''
+     parts.push(loose
+-      ? '要求：画一张全新的画面，不要把参考图拼贴、并排或作为画中画放进去。参考图只负责「长得像」：脸、发型发色、体型、标志性特征、服装款式与配色必须一致。构图、视角、景别、姿势、动作、手势、朝向、表情、光线方向和背景陈设，一律按上面的【画面】【情境】【神态】【动作】【镜头】【光线氛围】重新安排，不要沿用任何一张参考图里的站姿、坐姿、表情或取景；两者冲突时以文字为准。'
+-      : '要求：把以上参考融合成一张完整、自然的新画面，不要把参考图拼贴、并排或作为画中画放进画面；人物外貌必须与参考图一致。')
++      ? `要求：画一张全新的画面，不要把参考图拼贴、并排或作为画中画放进去。参考图只负责「长得像」：脸、发型发色、体型、标志性特征、服装款式与配色必须一致。构图、视角、景别、姿势、动作、手势、朝向、表情、光线方向和背景陈设，一律按上面的【画面】【情境】【神态】【动作】【镜头】【光线氛围】重新安排，不要沿用任何一张参考图里的站姿、坐姿、表情或取景；两者冲突时以文字为准。${wearTail}`
++      : `要求：把以上参考融合成一张完整、自然的新画面，不要把参考图拼贴、并排或作为画中画放进画面；人物外貌必须与参考图一致。${wearTail}`)
+   }
+ 
+   const keywords = {}

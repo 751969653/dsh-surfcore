@@ -1,0 +1,232 @@
+diff --git a/lib/generate.js b/lib/generate.js
+--- a/lib/generate.js
++++ b/lib/generate.js
+@@ -5,12 +5,12 @@
+  * 用户的固定设定和这一天的要求；可选附上生图插件的情境关键词与场景名，让每段带上 situation。
+  * 模型只输出 JSON；解析失败或调用失败时用类型模板兜底，保证这一天总有日程。
+  */
+-import { readFileSync } from 'node:fs'
++import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+ import path from 'node:path'
+ 
+ import { linkItems, linkOn, wardrobePrompt } from './dress.js'
+ import { normalizeItems, pickDayType, templateItems } from './schedule.js'
+-import { dshHome, getConfig, readDay, writeDay } from './store.js'
++import { dataRoot, dshHome, getConfig, readDay, writeDay } from './store.js'
+ import { addDays, dateLabel } from './time.js'
+ import { loadWardrobe } from './wardrobe.js'
+ 
+@@ -111,13 +111,75 @@ export function buildPrompt({ cfg, date, type, hint }) {
+   return lines.filter(Boolean).join('\n')
+ }
+ 
+-export function parseSchedule(textOut) {
+-  let s = String(textOut ?? '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
++/** 从 `start` 处的 '{' 起找配对的 '}'（跳过字符串里的括号与转义）。找不到返回 -1。 */
++function matchBrace(s, start) {
++  let depth = 0
++  let inStr = false
++  let esc = false
++  for (let i = start; i < s.length; i++) {
++    const ch = s[i]
++    if (inStr) {
++      if (esc) esc = false
++      else if (ch === '\\') esc = true
++      else if (ch === '"') inStr = false
++      continue
++    }
++    if (ch === '"') inStr = true
++    else if (ch === '{') depth++
++    else if (ch === '}') { depth--; if (depth === 0) return i }
++  }
++  return -1
++}
++
++/**
++ * 从一段文本里挖出能解析的 JSON 对象。
++ * 模型常常把思考过程、解释、代码块一起吐出来，思考里也可能带花括号，
++ * 所以把每个 '{' 都按括号配对截一段来试：优先要带 items 的那个（日程/穿搭的形状），
++ * 都不带 items 时取最长的那个（最外层、最可能就是答案）。
++ */
++export function extractJson(textOut, { minItems = 0 } = {}) {
++  const s = String(textOut ?? '').replace(/```(?:json)?/gi, '')
++  const need = Math.max(0, Number(minItems) | 0)
++  const seen = new Set()
++  let best = null
++  const consider = (cand) => {
++    const key = `${cand.length}|${cand.slice(0, 60)}`
++    if (seen.has(key)) return null
++    seen.add(key)
++    let j
++    try { j = JSON.parse(cand) } catch { return null }
++    if (!j || typeof j !== 'object') return null
++    if (Array.isArray(j.items)) {
++      // 段数不够的多半是思考里复述的模板，先放着，别当答案
++      if (!need || j.items.length >= need) return j
++      if (!best || cand.length > best.len) best = { len: cand.length, j }
++      return null
++    }
++    if (!best || cand.length > best.len) best = { len: cand.length, j }
++    return null
++  }
++  let start = s.lastIndexOf('{')
++  for (let n = 0; start >= 0 && n < 40; n++) {
++    const end = matchBrace(s, start)
++    if (end > start) {
++      const hit = consider(s.slice(start, end + 1))
++      if (hit) return hit
++    }
++    start = s.lastIndexOf('{', start - 1)
++  }
+   const a = s.indexOf('{')
+   const b = s.lastIndexOf('}')
+-  if (a < 0 || b <= a) throw new Error(`模型没有返回 JSON：${s.slice(0, 120)}`)
+-  let j
+-  try { j = JSON.parse(s.slice(a, b + 1)) } catch (e) { throw new Error(`日程 JSON 解析失败：${e.message}`) }
++  if (a >= 0 && b > a) {
++    const hit = consider(s.slice(a, b + 1))
++    if (hit) return hit
++  }
++  // 要求了最少段数却没找到合格的，就当作没挖到（让上层换个说法再问），别拿模板凑数
++  return need ? null : best ? best.j : null
++}
++
++/** 把模型给的 JSON 对象整理成日程结构（时间线由 normalizeItems 修补）。 */
++export function normalizeSchedule(j) {
++  if (!j || typeof j !== 'object') throw new Error('模型没有返回 JSON')
+   const items = normalizeItems(j.items)
+   if (items.length < 4) throw new Error('模型给的日程太短了')
+   return {
+@@ -127,13 +189,31 @@ export function parseSchedule(textOut) {
+   }
+ }
+ 
+-async function askModel(ctx, cfg, prompt, signal) {
++export function parseSchedule(textOut) {
++  const j = extractJson(textOut)
++  if (!j) throw new Error(`模型没有返回 JSON：${String(textOut ?? '').trim().slice(0, 120)}`)
++  try { return normalizeSchedule(j) } catch (e) { throw new Error(e.message) }
++}
++
++async function askModel(ctx, cfg, prompt, signal, opts = {}) {
+   const llm = service(ctx, 'llm')
+   if (!llm || typeof llm.stream !== 'function') throw new Error('DSH 的模型服务不可用')
+   const { provider, model, route } = await resolveRoute(ctx, cfg)
++  const messages = opts.messages || [{ role: 'user', content: [{ type: 'text', text: prompt }] }]
++  // 单次调用加个超时：模型卡住时别让整个任务一直挂着（外层 signal 是用户取消，优先它）
++  const timeoutMs = Math.max(10000, Number(opts.timeoutMs || 180000) | 0)
++  let sig = signal || null
++  try {
++    const cap = AbortSignal.timeout(timeoutMs)
++    sig = sig ? AbortSignal.any([sig, cap]) : cap
++  } catch { /* 老 Node 没有 AbortSignal.any，就只用外层 signal */ }
++  const req = { provider, model, maxTokens: opts.maxTokens || 8000, messages, ...(sig ? { signal: sig } : {}) }
++  if (opts.reasoningEffort) req.reasoningEffort = opts.reasoningEffort
+   let out = ''
+-  for await (const chunk of llm.stream({ provider, model, maxTokens: 8000, messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }], ...(signal ? { signal } : {}) })) {
++  try {
++    for await (const chunk of llm.stream(req)) {
+     if (!chunk) continue
++    // 只收正式回答；推理过程（reasoning）单独丢掉，免得思考里的花括号把 JSON 挖错
+     if (chunk.type === 'text-delta' && typeof chunk.text === 'string') out += chunk.text
+     else if (chunk.type === 'block-end' && chunk.block && chunk.block.type === 'text' && out === '' && typeof chunk.block.text === 'string') out = chunk.block.text
+     else if (chunk.type === 'finish') {
+@@ -143,10 +223,71 @@ async function askModel(ctx, cfg, prompt, signal) {
+         throw new Error(`模型（${route}）出错：${(f && (f.message || f.code)) || kind}`)
+       }
+     }
++    }
++  } catch (e) {
++    if (sig && sig.aborted && !(signal && signal.aborted)) throw new Error(`模型（${route}）超时：${Math.round(timeoutMs / 1000)} 秒没有回应`)
++    throw e
+   }
+   return { text: out, route }
+ }
+ 
++/**
++ * 把最后一次模型的原始输出存一份，出问题时有据可查（只在失败时写）。
++ */
++function dumpRaw(text) {
++  try {
++    const dir = path.join(dataRoot(), 'state')
++    mkdirSync(dir, { recursive: true })
++    writeFileSync(path.join(dir, 'last-model-raw.txt'), String(text || ''), 'utf8')
++  } catch { /* 写不进就算了，别把原本的错误吞掉 */ }
++}
++
++/**
++ * 要一段 JSON：先按原样问；没挖出 JSON 或结构不对，就换低推理强度再问，
++ * 最后再用「不许思考、只给 JSON」的强硬说法问一次。三次都失败才抛错。
++ * minItems：items 至少几段才算数（免得把思考里复述的模板当成答案）。
++ */
++const NUDGE = '（注意：你上一条回复只有思考或格式不对，没有给出能解析的 JSON —— 特别是不要把上面那个模板原样抄一遍。现在只输出 JSON 本体，第一个字符是 {，最后一个字符是 }，中间不要任何解释、思考过程、英文说明或代码块标记。）'
++
++export async function askJson(ctx, cfg, prompt, signal, { accept = null, maxTokens = 8000, minItems = 0, timeoutMs = 180000 } = {}) {
++  const tries = [{}, { reasoningEffort: 'low', nudge: true }, { reasoningEffort: 'none', nudge: true }]
++  let lastErr = null
++  let lastText = ''
++  let calls = 0
++  const run = async (t, { noEffort = false } = {}) => {
++    const text = t.nudge ? `${prompt}\n\n${NUDGE}` : prompt
++    const r = await askModel(ctx, cfg, text, signal, { reasoningEffort: noEffort ? undefined : t.reasoningEffort, maxTokens, timeoutMs })
++    lastText = String(r.text || '')
++    const json = extractJson(lastText, { minItems })
++    if (!json) throw new Error(`模型没有返回 JSON${minItems ? `（至少要 ${minItems} 段）` : ''}：${lastText.trim().slice(0, 120)}`)
++    if (typeof accept === 'function') accept(json)
++    return { json, text: lastText, route: r.route }
++  }
++  for (const t of tries) {
++    if (calls >= 4) break
++    try {
++      calls++
++      return await run(t)
++    } catch (e) {
++      if (signal && signal.aborted) throw e
++      lastErr = e
++      // 这个模型路由不认 reasoningEffort 时，退回同一句话、不带该参数再问一次
++      if (t.reasoningEffort && /reasoning|effort|invalid|unsupported|unknown|参数/i.test(String(e?.message || e)) && calls < 4) {
++        try {
++          calls++
++          return await run(t, { noEffort: true })
++        } catch (e2) {
++          if (signal && signal.aborted) throw e2
++          lastErr = e2
++        }
++      }
++    }
++  }
++  dumpRaw(lastText)
++  throw lastErr || new Error('模型没有返回 JSON')
++}
++
++
+ /**
+  * 生成并保存某一天的日程。
+  * @param o { ctx, date, dayTypeId?, hint?, signal?, by: 'timer'|'ui'|'tool' }
+@@ -158,8 +299,11 @@ export async function generateDay(o) {
+   const base = { date: o.date, dayType: { id: type.id, name: type.name }, hint, generatedAt: new Date().toISOString(), changes: [] }
+   let day
+   try {
+-    const { text, route } = await askModel(o.ctx, cfg, buildPrompt({ cfg, date: o.date, type, hint }), o.signal)
+-    const parsed = parseSchedule(text)
++    const { json, route } = await askJson(o.ctx, cfg, buildPrompt({ cfg, date: o.date, type, hint }), o.signal, {
++      minItems: 4,
++      accept: (j) => { if (!Array.isArray(j.items) || j.items.length < 4) throw new Error('模型给的日程里没有足够的 items') },
++    })
++    const parsed = normalizeSchedule(json)
+     day = { ...base, ...parsed, items: linkItems(parsed.items, cfg, { fill: true }), source: 'llm', model: route }
+   } catch (e) {
+     if (o.signal && o.signal.aborted) throw e
+@@ -203,9 +347,9 @@ export async function dressDay(o) {
+   let error = ''
+   if (o.llm !== false) {
+     try {
+-      const { text, route } = await askModel(o.ctx, cfg, dressPrompt(cfg, { ...day, items }), o.signal)
+-      const s = String(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
+-      const j = JSON.parse(s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1))
++      const { json: j, route } = await askJson(o.ctx, cfg, dressPrompt(cfg, { ...day, items }), o.signal, {
++        accept: (x) => { if (!Array.isArray(x.items)) throw new Error('模型给的 JSON 里没有 items') },
++      })
+       for (const x of Array.isArray(j.items) ? j.items : []) {
+         const i = Number(x && x.i)
+         if (!Number.isInteger(i) || !items[i]) continue

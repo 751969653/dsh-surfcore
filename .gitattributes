@@ -1,0 +1,5 @@
+# 补丁文件必须保持 LF：apply-patches.mjs 按行解析，CRLF 会让上下文匹配失败
+*.patch text eol=lf
+*.stub  text eol=lf
+mcp/*.js text eol=lf
+patches/*.mjs text eol=lf

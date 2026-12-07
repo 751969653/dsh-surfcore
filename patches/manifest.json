@@ -1,0 +1,33 @@
+{
+  "$comment": "本机对第三方插件的改动清单。apply-patches.mjs 按这里的顺序处理；每条都幂等，重复跑不会叠加。",
+  "patches": [
+    {
+      "id": "image-studio-wear",
+      "package": "dsh-image-studio",
+      "file": "lib/compose.js",
+      "patch": "dsh-image-studio__lib__compose.js.patch",
+      "why": "指定了服饰时，人物参考图里自带的衣服不许照搬，否则会把角色设定里的默认服装画进去（2026-12-07 两张自拍都穿成了紫纱长裙）"
+    },
+    {
+      "id": "image-studio-cjk",
+      "package": "dsh-image-studio",
+      "file": "lib/library.js",
+      "patch": "dsh-image-studio__lib__library.js.patch",
+      "why": "单字中文名（如「锅」）太容易误命中「大锅」，改成至少两个字才算提到"
+    },
+    {
+      "id": "daily-schedule-generate",
+      "package": "dsh-daily-schedule",
+      "file": "lib/generate.js",
+      "patch": "dsh-daily-schedule__lib__generate.js.patch",
+      "why": "重写日程生成：抽 JSON 容错、模型超时、丢弃 reasoning、补穿搭场景、整天重配穿着（235 行 → 379 行）"
+    },
+    {
+      "id": "feiyu-mood-widget-off",
+      "package": "dsh-feiyu-mood",
+      "file": "assets/widget.js",
+      "stub": "feiyu-mood__assets__widget.js.stub",
+      "why": "关掉右下角的心情挂饰（原文件备份成 widget.js.bak-disabled，想恢复覆盖回去即可）"
+    }
+  ]
+}
