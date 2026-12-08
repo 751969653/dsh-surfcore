@@ -8,6 +8,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { helperSpawnEnv } from '../lib/updates.js';
 
+// 路径一律按「本文件在哪」算，不按 cwd 算：从仓库根跑和从 plugins/surfcore 跑必须一样。
+const HELPER = path.join(import.meta.dirname, '..', '..', '..', 'scripts', 'apply-update.mjs');
+
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'surfcore-update-helper-'));
 let failures = 0;
 const ok = (cond, label, extra = '') => {
@@ -37,7 +40,7 @@ try {
     logFile: path.join(stateDir, 'apply.log'),
   }, null, 2));
 
-  execFileSync(process.execPath, [path.resolve('../../scripts/apply-update.mjs'), '--pending', pendingFile], { stdio: 'ignore' });
+  execFileSync(process.execPath, [HELPER, '--pending', pendingFile], { stdio: 'ignore' });
 
   ok(fs.existsSync(path.join(target, 'package.json')), '助手真的执行了（目标目录有 package.json）');
   ok(fs.readFileSync(path.join(target, 'config.json'), 'utf8').includes('keep'), '用户的 config.json 被保留');
@@ -52,7 +55,7 @@ try {
   }, null, 2));
   let exitCode = 0;
   try {
-    execFileSync(process.execPath, [path.resolve('../../scripts/apply-update.mjs'), '--pending', badPending], { stdio: 'ignore' });
+    execFileSync(process.execPath, [HELPER, '--pending', badPending], { stdio: 'ignore' });
   } catch (error) { exitCode = error.status ?? 1; }
   ok(exitCode !== 0, 'staging 缺失时助手以非 0 退出');
   ok(fs.existsSync(`${badPending}.failed`), '失败留下 .failed 证据');

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const src = fs.readFileSync(path.resolve('../../src/bridge.js'), 'utf8');
+const src = fs.readFileSync(path.join(import.meta.dirname, '..', '..', '..', 'src', 'bridge.js'), 'utf8');
 
 let failures = 0;
 const ok = (cond, label, extra = '') => {

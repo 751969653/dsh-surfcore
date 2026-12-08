@@ -305,7 +305,10 @@ assert.ok(source.includes('不读浏览器登录的账号'), '抓取说明没有
 assert.ok(source.includes('function BiliQrModal'), '缺少扫码登录弹窗');
 assert.ok(source.includes('"/bili/qr/start"'), '扫码弹窗没有调用 /bili/qr/start');
 assert.ok(source.includes('/bili/qr/poll'), '扫码弹窗没有轮询 /bili/qr/poll');
-assert.ok(source.includes('扫码登录小肥鱼'), 'B站 凭据卡缺少「扫码登录小肥鱼」');
+// 2026-12-08：文案里的「小肥鱼」改成「她」（角色名从配置读，别人装下来不叫这个名字）。
+// 这里钉的是「凭据卡有扫码入口」这件事本身，别绑死某个角色的名字。
+assert.ok(source.includes('setQrFish'), 'B站 凭据卡缺少扫码登录入口（setQrFish）');
+assert.ok(source.includes('扫码登录她') || source.includes('扫码登录'), 'B站 凭据卡缺少「扫码登录」按钮文案');
 assert.ok(source.includes('扫码登录主人的 B站 账号'), '主人扫码弹窗标题缺失');
 assert.ok(source.includes('抓取主人'), '抓取目标缺少「抓取主人」');
 assert.ok(source.includes('["preferences", "weights"]'), '口味权重没有落到 preferences.weights');

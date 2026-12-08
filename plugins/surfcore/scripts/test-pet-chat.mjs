@@ -10,13 +10,30 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
+
+// 角色名从 `~/.dsh/surfcore/characters/current.json` 读（见 src/self-name.js）。
+// 测试绝不能吃宿主机数据（否则本机角色叫什么都影响断言），所以造一个临时
+// DSH_HOME，塞一个角色进去，再把 DSH_HOME 指过去。
+// 必须在 import pet-chat.js **之前**设好：self-name.js 在模块加载时就把
+// DSH_HOME 固定下来了。
+const HOME_FIXTURE = fs.mkdtempSync(path.join(os.tmpdir(), 'pet-chat-home-'));
+const ROLE_ID = 'char-pet-test';
+const ROLE_NAME = '小肥鱼';
+fs.mkdirSync(path.join(HOME_FIXTURE, 'surfcore', 'characters', ROLE_ID), { recursive: true });
+fs.writeFileSync(
+  path.join(HOME_FIXTURE, 'surfcore', 'characters', 'current.json'),
+  JSON.stringify({ version: 1, id: ROLE_ID, name: ROLE_NAME, epoch: 1 }),
+  'utf8',
+);
+process.env.DSH_HOME = HOME_FIXTURE;
+
+const {
   clipForVoice,
   cleanReply,
   stripStageDirections,
   buildPetMemoryEvents,
   createPetChatService,
-} from '../lib/pet-chat.js';
+} = await import('../lib/pet-chat.js');
 
 // ── 语音文本 ────────────────────────────────────────────────────────────────
 assert.equal(clipForVoice('你好呀', 120), '你好呀');
@@ -28,7 +45,12 @@ assert.equal(clipForVoice('啊'.repeat(50), 20).length <= 21, true);
 assert.equal(stripStageDirections('（笑）在呀 (挥挥手) 弥叭'), '在呀 弥叭');
 
 // ── 回复清理 ────────────────────────────────────────────────────────────────
-assert.equal(cleanReply('小肥鱼：在呢'), '在呢');
+// 角色名从配置读：改了角色名也要能剥掉（这正是 2026-12-08 那次改造的目的）。
+assert.equal(cleanReply(`${ROLE_NAME}：在呢`), '在呢');
+assert.equal(cleanReply('我：在呢'), '在呢');
+assert.equal(cleanReply('她: 在呢'), '在呢');
+// 不是自己名字的前缀不能动（别把别人的话削了）。
+assert.equal(cleanReply('张三：在呢'), '张三：在呢');
 assert.equal(cleanReply('“在呢”'), '在呢');
 assert.equal(cleanReply('**在呢**'), '在呢');
 assert.equal(cleanReply('```\n在呢\n```'), '在呢');
@@ -98,4 +120,5 @@ try {
   console.log('pet-chat tests OK');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(HOME_FIXTURE, { recursive: true, force: true });
 }
