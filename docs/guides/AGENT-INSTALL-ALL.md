@@ -2,7 +2,8 @@
 
 > **这份文档是给 AI 看的，不是给人看的。**
 > 用法：把人这一节以下的全部内容整段贴给对方的 DSH，让它照着做。
-> 人只需要在它停下来时回答两件事：**你的 QQ 号**、**要放行哪些群**。
+> 它会先弹一串确认项问你（安装路径、QQ 号、放行哪些群、要不要语音包……），
+> 你答完它才开始装。**A 类问题不答完它不该动手。**
 
 ---
 
@@ -11,6 +12,7 @@
 这是 11 个第三方插件 + 1 个主程序 SurfCore 的组合。
 
 规则：
+- **动手之前先用 ask_user_question 弹窗把「开工前」那一节的 A 类问题问完。A 类没答完不许开始装。**
 - 严格按下面的顺序做，一步做完再下一步。
 - 每步结束把结果说给我听（成功/失败 + 关键输出一行）。
 - 任何一步失败就停下来，把完整报错原文贴给我，不要自己猜着改、不要换方案硬试。
@@ -18,6 +20,42 @@
 - 不要替我安装、自动登录或代扫码 SnowLuma（第三方专有程序，EULA §5.4 禁止代装）。
 - 不要动 %USERPROFILE%\.dsh 里其它 profile 的任何东西。
 - 除了下面明确要求改的 config.json 字段，不要覆盖我已有的配置。
+
+==================== 开工前：弹窗问清楚这几件事 ====================
+
+**这一步在动任何文件之前做。** 用 ask_user_question 工具问，一次把 A 类问完
+（别挤牙膏、别一条一条问），把答案记下来，后面几步直接用。
+问完把 A 类答案复述一遍让我核对，我确认了才开始第 0 步。
+
+必须问、不答不动手的（A 类）：
+
+  A1. 装到哪个目录？
+      默认：%USERPROFILE%\dsh-surfcore（即 C:\Users\<我的用户名>\dsh-surfcore）
+      也可以让我填别的盘，比如 D:\dsh-surfcore
+      说清楚两点：
+        · 路径里有空格、有中文都没问题，程序都按引号处理了；
+        · **不要装到 C:\Program Files 下面** —— 那里要管理员权限，
+          DSH 升级时还可能动到，后面每一步都得提权，很麻烦。
+
+  A2. 我的 QQ 号是多少？（纯数字）
+      这是「主人」的号，写进 config.json 的 ownerQQ。
+      她的消息只认这个号，填错了她不认我。
+
+  A3. 要放行哪些群？（群号，可以多个，也可以一个都不填）
+      必须说清楚：**白名单为空 = 谁都不响应，不是全放行。**
+
+  A4. SnowLuma 装好了吗？QQ 登录了吗？
+      先跑：netstat -ano | findstr "3000 3001"
+      没在监听就问，没装/没登录就停下来让我自己去装和扫码
+      （你不许替我装、不许代我扫码）。
+
+可以问、但允许「跳过/以后再说」的（B 类）：
+
+  B1. 要不要语音包？（几百 MB，下载慢；不装不影响其它功能，随时能补）
+  B2. 要不要桌宠？（要我自己选 electron.exe 或安装包路径；不装也不影响）
+  B3. 要不要接 B站？（要扫码登录 B站 账号；不接就没有 B站 相关功能）
+
+A 类任何一条没答，就停在那里等，**不许拿默认值自己编**。
 
 ==================== 第 0 步：先检查环境 ====================
 
@@ -63,11 +101,16 @@
 
 ==================== 第 2 步：装主程序 SurfCore ====================
 
-cd 到用户主目录（$env:USERPROFILE），然后：
+用 A1 里我给的目录。如果那个目录不存在，先建父目录再 clone：
 
-  git clone --depth 1 https://github.com/751969653/dsh-surfcore.git
+  cd <A1 的父目录>
+  git clone --depth 1 https://github.com/751969653/dsh-surfcore.git <A1 的目录名>
+  cd <A1 的目录>
+
+举例（默认路径时）：
+  cd $env:USERPROFILE
+  git clone --depth 1 https://github.com/751969653/dsh-surfcore.git dsh-surfcore
   cd dsh-surfcore
-  npm install
 
 说明：
 - 如果目录已经存在，用 git pull --ff-only，不要删了重来。
@@ -78,6 +121,8 @@ cd 到用户主目录（$env:USERPROFILE），然后：
   输出里出现 "[patch-snowluma] ... 合计 N 个文件" 就是正常的。
 - **必须在这个仓库根目录做**，不要只把 plugins/surfcore 拷出去单独装 ——
   那个插件里有 27 处 ../../../src/*.js 的相对引用，离开仓库根就找不到模块。
+- 装好之后**记住这个绝对路径**（后面所有 node scripts/... 都要在它下面跑），
+  在最后的自检清单里把它写出来给我核对。
 
 ==================== 第 3 步：把它接进 DSH ====================
 
@@ -130,15 +175,16 @@ cd 到用户主目录（$env:USERPROFILE），然后：
      snowluma.accessToken → 你的 SnowLuma access token
      （HTTP 和 WS 的端口/令牌可能是两个不同的值，以 SnowLuma 配置里显示的为准）
 
-  b) ownerQQ             → 我的 QQ 号（问我）
+  b) ownerQQ             → A2 里问到的我的 QQ 号（纯数字，不加引号）
 
-  c) allow.private       → 允许她响应的私聊 QQ 号数组，先填 [我的QQ号]
-     allow.groups        → 允许她响应的群号数组，先填 []（问我要放行哪些群再填）
+  c) allow.private       → 允许她响应的私聊 QQ 号数组，先填 [A2 的 QQ 号]
+     allow.groups        → A3 里我问到的群号数组；我说不放行任何群就填 []
      **注意：白名单为空 = 谁都不响应，不是全放行。**
 
   d) consoleToken        → 留空字符串 ""，第一次启动会自动生成到 state/console-token
 
 改完把 config.json 里 ownerQQ 和 allow 两段贴给我核对（其它字段不要贴）。
+**不要在这里填任何我没给你的号码**，尤其是不要照抄文档示例里的数字。
 
 ==================== 第 6 步：自检 ====================
 
@@ -191,12 +237,14 @@ cd 到用户主目录（$env:USERPROFILE），然后：
 
 全部做完后，逐条确认并把结果告诉我：
 
+  [ ] 实际安装路径：______（A1 里我给的目录，写绝对路径）
   [ ] 11 个插件都 enabled=true
   [ ] profile 的 bundles 里有 surfcore
   [ ] 6 个 MCP 都在（mcp-snowluma / mcp-snowluma-host / mcp-web-search-safe
       / mcp-bili-inbox / mcp-qq-meme / mcp-self）
   [ ] patches/apply-patches.mjs --check 输出「全部就绪」
-  [ ] config.json 的 4 处已填
+  [ ] config.json 的 4 处已填，ownerQQ = ______（把号码写出来我核对）
+  [ ] allow.private = ______、allow.groups = ______（写出来我核对）
   [ ] DSH 已重启
   [ ] 设置 → SurfCore 页面能打开
   [ ] 角色名已经是我自己的（不是「小肥鱼」）；在群里 @ 那个名字她会有反应
@@ -222,7 +270,8 @@ cd 到用户主目录（$env:USERPROFILE），然后：
 https://github.com/751969653/dsh-surfcore/archive/refs/heads/main.zip
 ```
 
-解压到 `%USERPROFILE%\dsh-surfcore`，然后从第 2 步的 `npm install` 继续。
+解压到 A1 给的目录（默认 `%USERPROFILE%\dsh-surfcore`），然后从第 2 步的
+`npm install` 继续。
 （注意：zip 里没有 `.git`，以后没法 `git pull` 升级，只能重新下 zip 覆盖。）
 
 ## 常见失败对照
@@ -237,6 +286,8 @@ https://github.com/751969653/dsh-surfcore/archive/refs/heads/main.zip
 | 连不上 QQ，控制台显示「未连接」 | SnowLuma 没开，或 wsUrl/token 不对 | 先确认 3000/3001 在监听；再核对 config.json |
 | 重启后设置页白屏 | 端口变了，Cookie 绑的是旧 host:port | 关掉 DSH 重开；或用 `start-with-dsh-port.bat` 启动 |
 | 桌宠起不来 | 没选 electron.exe 或安装包 | 设置 → 桌宠 → 选目录；不想要就跳过 |
+| `npm install` 报 EPERM / 拒绝访问 | 装到了 `C:\Program Files` 下面 | 换个普通目录重来（见 A1），别用管理员权限硬装 |
+| 路径里有中文/空格后找不到模块 | 极少见，多半是没用引号 | 命令里路径一律加引号：`cd "D:\我的 项目\dsh-surfcore"` |
 
 ## 这些插件分别是干什么的
 

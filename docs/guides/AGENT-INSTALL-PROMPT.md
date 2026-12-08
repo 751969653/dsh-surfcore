@@ -1,23 +1,41 @@
-﻿# 给 DSH 的安装指令（复制整段）
+# 给 DSH 的安装指令（复制整段）
 
-> 用法：把下面代码块里的全部内容贴给你的 DSH，让它照着做。你只需要在它停下时回答问题。
+> 用法：把下面代码块里的全部内容贴给你的 DSH，让它照着做。
+> 它会先用弹窗问你几个必须确认的项目（装哪、你的 QQ 号、放行哪些群），
+> 你答完它才开始装。
 
 ```
 帮我在这台 Windows 机器上安装 SurfCore（一个 QQ × B站 的 DSH 插件）。
 按顺序做，每步结束报告结果；任何一步失败就停下来告诉我原因，不要自己猜着改。
 
-【0. 先检查环境，缺什么先告诉我，别急着装】
+【开工前：先弹窗问我，问完再动手】
+用 ask_user_question 一次把下面 4 条问完（别一条一条挤牙膏），
+把答案复述一遍让我核对，我确认了才开始第 0 步。
+
+  A1. 装到哪个目录？
+      默认 %USERPROFILE%\dsh-surfcore，也可以让我填别的盘。
+      注意：路径有空格/中文都行（命令里加引号）；
+      **不要装到 C:\Program Files 下面**，那里要管理员权限，后面每步都得提权。
+  A2. 我的 QQ 号是多少？（纯数字，写进 ownerQQ）
+  A3. 要放行哪些群？（群号，可多个，也可以一个都不放行）
+      **白名单为空 = 谁都不响应，不是全放行。**
+  A4. SnowLuma 装好了吗、QQ 登录了吗？（先跑 netstat -ano | findstr "3000 3001"）
+
+  A 类没答完不许开工，不许拿默认值自己编。
+
+【0. 检查环境，缺什么先告诉我，别急着装】
 - node -v          需要 >= 22.13
 - git --version    没有的话改用 zip 方案（见第 2 步备选）
 - 确认 DSH 版本是 0.2.1-rc.2（设置 → 关于）
 - 检查 SnowLuma 是否已安装并登录（端口 3000/3001）：netstat -ano | findstr "3000 3001"
   如果没装：停下来告诉我，让我先装 SnowLuma（这是第三方程序，你不要替我装、不要代扫码）
 
-【1. 拉代码】
-cd $env:USERPROFILE
-git clone --depth 1 https://github.com/751969653/dsh-surfcore.git
-cd surfcore
+【1. 拉代码】到 A1 里我给的目录
+cd <A1 的父目录>
+git clone --depth 1 https://github.com/751969653/dsh-surfcore.git <A1 的目录名>
+cd <A1 的目录名>
 （已经有目录就 git pull --ff-only）
+记下这个目录的绝对路径，后面都用它。
 
 【2. 装依赖】
 npm install
@@ -44,6 +62,7 @@ node scripts/detect-profile.mjs
 - 不要改任何已存在的 config.json 字段，不要覆盖我的配置
 - 不要 commit / push 任何东西，只做安装
 - 不要动 %USERPROFILE%\.dsh 里其它 profile
+- 不要照抄文档示例里的任何号码，只用我亲口给你的
 
 【如果失败，按这个格式回报】
 1. 卡在第几步
