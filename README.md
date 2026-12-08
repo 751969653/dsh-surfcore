@@ -28,8 +28,9 @@
 **想连 QQ 陪伴那一整套一起装**（11 个第三方插件 + 5 个补丁 + 配置）→ 直接把
 [`docs/guides/AGENT-INSTALL-ALL.md`](docs/guides/AGENT-INSTALL-ALL.md) 整段贴给 AI，它会一步步做完。
 
-> 它会**先用弹窗问你几件事**（装到哪个目录、你的 QQ 号、要放行哪些群、SnowLuma 有没有登录），
+> 它会**先用弹窗问你三件事**（装到哪个目录、你的 QQ 号、要放行哪些群），
 > 你答完它才开始动手 —— 这样不会装到一半才发现路径要管理员权限、或者号码填错。
+> SnowLuma 连接、语音包、桌宠、B站这些**装完才配**，装的过程中不会来问你。
 > 不想被问的话，也可以直接读 [`docs/guides/AGENT-INSTALL-ALL.md`](docs/guides/AGENT-INSTALL-ALL.md)
 > 自己照着手动做。
 
