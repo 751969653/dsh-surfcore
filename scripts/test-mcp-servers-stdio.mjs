@@ -12,6 +12,12 @@ const SERVERS = [
   { serverName: 'snowluma', script: 'src/mcp-snowluma-safe.js' },
   { serverName: 'snowluma-host', script: 'src/mcp-host-server.js' },
   { serverName: 'web-search-safe', script: 'src/mcp-web-search-safe.js' },
+  // 下面三个是本仓库自带的 QQ 侧 MCP（不进 node_modules，直接从 mcp/ 拉起）。
+  // setup-dsh.mjs 会把它们一起注册进 profile，所以这里必须一起握手，
+  // 否则「装了但连不上」要等用户真去用才发现。
+  { serverName: 'bili-inbox', script: 'mcp/bili-inbox.js' },
+  { serverName: 'qq-meme', script: 'mcp/qq-meme.js' },
+  { serverName: 'self', script: 'mcp/self.js' },
 ];
 
 let failures = 0;
