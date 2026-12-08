@@ -38,4 +38,4 @@
 | --- | --- | --- |
 | [guides/INSTALL.md](guides/INSTALL.md) | **从零安装全流程**：环境检查 → clone → `npm install` → `setup-dsh.mjs` → 重启 DSH → 设置页一键安装 → 填配置 | ✅ 入口文档 |
 | [guides/DSH_SETUP.md](guides/DSH_SETUP.md) | DSH 端安装细节：`qq-chat` / `qq-chat-v2` 两代 preset 与六个 MCP server 怎么挂到目标设备 | ✅ |
-| [guides/AGENT-INSTALL-PROMPT.md](guides/AGENT-INSTALL-PROMPT.md) | **把安装工作交给 AI**：整段可复制的指令块 + 失败回报格式 + 约束清单 | ✅ |
+| [guides/AGENT-INSTALL-PROMPT.md](guides/AGENT-INSTALL-PROMPT.md) | **把安装工作交给 AI**（精简版）：两遍贴的指令块 + 「需要你填的东西」清单格式 + 失败对照 | ✅ |
