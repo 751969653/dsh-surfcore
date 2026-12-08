@@ -52,8 +52,10 @@ fs.symlinkSync(path.join(ROOT, 'plugins', 'surfcore'), path.join(tmpHome, 'plugi
 
 function runSetup(label) {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'setup-dsh.mjs'), 'web'], {
-    // 保留最小 PATH（进程启动需要），但把 dsh CLI 排除在外 → 跳过自动 pnpm 安装那一步
-    env: { ...process.env, DSH_HOME: tmpHome, PATH: path.dirname(process.execPath) },
+    // 显式关掉「自动 pnpm 安装」：这一步要联网、要真 DSH 安装目录，
+    // 和本测试关心的「幂等 / 不残留旧路径」无关。不关的话，
+    // setup-dsh.mjs 会自己从注册表找到真实 DSH 并真的去装一遍。
+    env: { ...process.env, DSH_HOME: tmpHome, QQ_BRIDGE_SKIP_DSH_INSTALL: '1' },
     encoding: 'utf8',
     cwd: ROOT,
   });

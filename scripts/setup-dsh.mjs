@@ -19,7 +19,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
 import yaml from 'js-yaml';
 import { PRESETS, buildPatches, patchFileFor } from './build-agent-preset-patches.mjs';
 
@@ -377,6 +376,8 @@ function patchProfilePackage(links) {
     }
   }
   writeTextAtomic(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
+  // 单独一行打印 profile 名：安装文档要求「记住 profile 名」，从路径里抠容易抠错。
+  log(`profile: ${PROFILE}`);
   log(`profile package.json ensured: ${pkgFile}`);
   // 只删除指向旧 bundle 的 junction，不碰真实目录；旧 bundle 已并入 surfcore。
   for (const stale of STALE_BUNDLES) {
@@ -409,26 +410,30 @@ function ensureLocalModeFile() {
 // surfcore 以 link: 依赖注册进 profile package.json 后，DSH 首次启动
 // 需要先安装一次才能解析这些 bundle（否则 cold start 报 "cannot resolve profile bundle"）。
 // dsh CLI 可用时自动执行。
-function autoInstallProfileBundles() {
+async function autoInstallProfileBundles() {
   if (process.env.QQ_BRIDGE_SKIP_DSH_INSTALL === '1') {
     log('auto-install skipped: QQ_BRIDGE_SKIP_DSH_INSTALL=1');
     return { attempted: false, ok: true };
   }
-  const windows = process.platform === 'win32';
-  // Node cannot spawn npm's .cmd shim directly. Keep the shell command constant;
-  // the validated (no quotes/control chars) profile travels through one quoted
-  // environment expansion, with delayed expansion disabled to preserve '!'.
-  const cmd = windows ? (process.env.ComSpec || 'cmd.exe') : 'dsh';
-  const args = windows
-    ? ['/d', '/v:off', '/s', '/c', 'dsh.cmd plugin --profile "%QQ_BRIDGE_SETUP_PROFILE%" install']
-    : ['plugin', '--profile', PROFILE, 'install'];
-  const r = spawnSync(cmd, args, {
-    encoding: 'utf8',
-    timeout: 120000,
-    windowsHide: true,
-    windowsVerbatimArguments: windows,
-    ...(windows ? { env: { ...process.env, QQ_BRIDGE_SETUP_PROFILE: PROFILE } } : {}),
-  });
+  // dsh CLI 不在 PATH 里（DSH Desktop 安装器不放），必须先自己找。
+  // 找不到时**不要**硬跑：原先裸 spawn `dsh.cmd` 会 ENOENT，接着整个 profile
+  // 被回滚，用户只看到「安装失败」，根本原因却被吞掉了。
+  let resolveDshCli;
+  let runDshPlugin;
+  let describeDshCli;
+  try {
+    ({ resolveDshCli, runDshPlugin, describeDshCli } = await import('./dsh-cli.mjs'));
+  } catch (error) {
+    log(`auto-install skipped: 读不到 scripts/dsh-cli.mjs（${error?.message ?? error}）。`);
+    return { attempted: false, ok: true };
+  }
+  const cli = resolveDshCli();
+  if (cli.kind === 'missing') {
+    log(`未找到 dsh 命令，跳过自动安装（不视为失败）。${cli.hint}`);
+    return { attempted: false, ok: true, reason: 'dsh CLI 未找到，已跳过自动安装' };
+  }
+  log(`使用 dsh CLI: ${describeDshCli(cli)}`);
+  const r = runDshPlugin(cli, PROFILE, ['install'], { timeout: 300_000 });
   if (r.error) {
     log(`auto-install failed to start/complete（${r.error.code || r.error.message}）。`);
     return { attempted: true, ok: false, reason: `无法启动/完成 dsh plugin install：${r.error.code || r.error.message}` };
@@ -438,6 +443,8 @@ function autoInstallProfileBundles() {
     return { attempted: true, ok: true };
   }
   log(`dsh plugin --profile ${PROFILE} install 返回退出码 ${r.status}。`);
+  const tail = String(r.stderr || r.stdout || '').trim().split(/\r?\n/).slice(-8).join('\n');
+  if (tail) log(`dsh plugin install 输出尾部：\n${tail}`);
   return { attempted: true, ok: false, reason: `dsh plugin install 返回退出码 ${r.status}` };
 }
 
@@ -476,7 +483,7 @@ ensureLocalModeFile();
 
 const expectedProfile = readProfileState(profilePackage.pkgFile);
 const expectedPatch = fs.readFileSync(patch.patchFile, 'utf8');
-const install = autoInstallProfileBundles();
+const install = await autoInstallProfileBundles();
 if (install.attempted) {
   const reason = install.ok
     ? (verifyProfileAfterInstall(profilePackage.pkgFile, expectedProfile)
