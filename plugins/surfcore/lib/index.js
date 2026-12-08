@@ -1,4 +1,4 @@
-﻿/**
+/**
  * surfcore —— 宿主半边（设置窗口的唯一后端）。
  *
  * 它把原来两个插件的能力装进一个进程：
@@ -3874,7 +3874,7 @@ if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { ${writeOut('$
         archive(ownerCred, 'owner-credentials');
         try { fs.rmSync(ownerCred, { force: true }); } catch {}
       }
-      // 清掉配置里对应的 mid，避免下一次扫码又被"不是当前小肥鱼/主人"挡住
+      // 清掉配置里对应的 mid，避免下一次扫码又被"不是当前角色/主人"挡住
       try {
         const bili = readBiliConfig().config ?? {};
         if (target === 'fish' || target === 'both') bili.self = { mid: '', name: '' };

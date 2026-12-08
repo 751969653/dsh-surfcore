@@ -1,4 +1,4 @@
-﻿/**
+/**
           rfcore —— 客户端半边：DSH 设置里的「SurfCore」窗口。
  *
  * 这是合体后唯一的设置入口。它按标签页装下：
@@ -1510,7 +1510,7 @@ F("sessionCwd", "会话工作目录", "留空用 surfcore 根目录", "text", { 
         F("fishGuard.failCooldownMinutes", "风控失败冷却（分钟）", "默认 60；遇到 -509/12015 等码自动停手", "number", { min: 1 }),
       ]},
       { group: "B站 会话权限", note: "只影响她自己的 DSH 会话（bili-whale-*），不影响 QQ 桥接；改完下一次 tick 生效", fields: [
-        F("agent.sandbox", "会话权限", "danger-full-access = 定时醒来能跑 bili.mjs（推荐；用户目录 用 workspace-write 会因 WRITE_OWNER 起不了命令）；workspace-write = 更安全但可能什么都跑不了", "select", {
+        F("agent.sandbox", "会话权限", "danger-full-access = 定时醒来能跑 bili.mjs（推荐；C:\\Users\\Mieksido 用 workspace-write 会因 WRITE_OWNER 起不了命令）；workspace-write = 更安全但可能什么都跑不了", "select", {
           options: [["danger-full-access", "完全访问（推荐，能跑工具）"], ["workspace-write", "仅工作区（更安全，可能跑不了命令）"]],
         }),
       ]},
@@ -1787,7 +1787,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
                   await applySelected({ firstInstall: true });
                 },
               }, "首次更新（先备份）") : null,
-              h(Btn, { kind: "qbw-btn2", onClick: () => window.open("https://github.com/751969653/dsh-surfcore/releases/latest", "_blank", "noopener") }, "去下载新版")));
+              h(Btn, { kind: "qbw-btn2", onClick: () => window.open("https://github.com/Mieksido/surfcore/releases/latest", "_blank", "noopener") }, "去下载新版")));
           })(),
           working ? h(ProgressBar, {
             pct: dl?.percent ?? 0,
@@ -2541,7 +2541,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
                   },
                 }, busy === "apply-update" ? "更新中…" : `立即更新（${(updates.pending ?? []).length}）`)
                   : (updates.lastApply?.deterministic
-                    ? h(Btn, { onClick: () => window.open("https://github.com/751969653/dsh-surfcore/releases/latest", "_blank", "noopener") },
+                    ? h(Btn, { onClick: () => window.open("https://github.com/Mieksido/surfcore/releases/latest", "_blank", "noopener") },
                       "此版本无法自动更新：手动下载")
                     : null),
               h(Btn, { kind: "qbw-btn2", onClick: () => setUpdateOpen(true), disabled: !(updates.results ?? []).length }, "查看详情"))),
@@ -2773,8 +2773,8 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
       const doRun = async () => {
         const toPet = (carrier ?? P.carrier) === "pet";
         const ok = confirm(toPet
-          ? "现在就让小肥鱼在桌宠气泡里主动搭话一次？\n\n会真的生成一句话（算一次模型回合）；语音载体还会合成语音。"
-          : "现在就让小肥鱼按「目的机制」主动私聊你一次？\n\n这会真的发 QQ 消息（不占每日分享/评论额度，但会算一次模型回合）。");
+          ? "现在就让她在桌宠气泡里主动搭话一次？\n\n会真的生成一句话（算一次模型回合）；语音载体还会合成语音。"
+          : "现在就让「目的机制」主动私聊你一次？\n\n这会真的发 QQ 消息（不占每日分享/评论额度，但会算一次模型回合）。");
         if (!ok) return;
         setBusy("purpose-run");
         setMsg("");
@@ -2929,7 +2929,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
           minutesRow("失败后多久重试（分钟）", "retryMs", 15, "投递失败 / 回合报错", { min: 1, max: 360 }),
           numberRow("最多重试几次", "maxAttempts", 3, "连续失败后回到正常间隔", { min: 1, max: 10 }),
           numberRow("提示词硬上限（字符）", "promptMaxChars", 16000, "超出会截中间、保留头尾指令", { min: 4000, max: 30000, step: 1000 }),
-          textRow("找哪个 QQ（留空 = ownerQQ）", "ownerUin", "", "必须同时在 allow.private，且与小肥鱼互为好友", "")),
+          textRow("找哪个 QQ（留空 = ownerQQ）", "ownerUin", "", "必须同时在 allow.private，且与她互为好友", "")),
 
         h("div", { className: "qbw-actions", style: { borderTop: "none", marginTop: "8px", paddingTop: "0", flexWrap: "wrap" } },
           h(Btn, { kind: "qbw-btn2", onClick: doPreview, disabled: !!busy }, busy === "purpose-preview" ? "生成中…" : "预览这一轮（不发）"),
@@ -3080,7 +3080,7 @@ F("toolsPath", "bili.mjs 路径", "留空 = 用合体插件自带的 tools/", "t
     function PurposeTab({ qq, setQq, unified, setUnified, overview, busy, setBusy, toast, reload, goTab }) {
       return h("div", null,
         h("div", { className: "qbw-infobox" },
-          "「目的」现在是一个独立栏目：管小肥鱼什么时候主动找你、想说什么；载体可选桌宠或 QQ。",
+          "「目的」现在是一个独立栏目：管她什么时候主动找你、想说什么；载体可选桌宠或 QQ。",
           "没装桌宠的用户默认走 QQ；装了桌宠后可以切到桌宠，同一时间只会有一个载体收到。"),
         h(PurposeCarrierCard, { cfg: qq, set: setQq, busy, toast }),
         h(PurposeCard, { cfg: qq, set: setQq, busy, setBusy, toast, carrier: qq?.purpose?.carrier }),
@@ -3838,8 +3838,8 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
             h("h4", null, "QQ 早安问候"),
             h("p", null, "每天固定时间给指定 QQ 发一句早安；只在 DSH 在线时发，换着花样，不 @ 人。"),
             h("p", { className: "qbw-hint" },
-              "⚠️ 小肥鱼需要和早安对象「互为 QQ 好友」：QQ 对陌生人/单向好友的私聊会直接拒绝（result=16「请先添加对方为好友」）。",
-              "桥接发之前会先查小肥鱼这边的好友列表并提示；请确保对方也加了小肥鱼，别只单向添加。",
+              "⚠️ 她需要和早安对象「互为 QQ 好友」：QQ 对陌生人/单向好友的私聊会直接拒绝（result=16「请先添加对方为好友」）。",
+              "桥接发之前会先查她这边的好友列表并提示；请确保对方也加了她，别只单向添加。",
               "08:00 没发出去时会在 3 小时内补发，DSH 掉线则每 10 分钟重试；试发失败会直接显示原因。"),
             h(Field, {
               f: { path: ["greetings", "enabled"], label: "启用早安问候", kind: "switch" },
@@ -3852,7 +3852,7 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
               onChange: (v) => set(["greetings", "morning", "time"], v),
             }),
             h(Field, {
-              f: { path: ["greetings", "morning", "uin"], label: "要问候的 QQ", hint: "必须是 allow.private 里的 QQ，且与小肥鱼「互为好友」", kind: "text" },
+              f: { path: ["greetings", "morning", "uin"], label: "要问候的 QQ", hint: "必须是 allow.private 里的 QQ，且与她「互为好友」", kind: "text" },
               value: getPath(cfg, ["greetings", "morning", "uin"]),
               onChange: (v) => set(["greetings", "morning", "uin"], v),
             }),
@@ -4232,7 +4232,7 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
         onClose?.();
       };
 
-      const title = target === "fish" ? "扫码绑定小肥鱼的 B站 账号" : "扫码登录主人的 B站 账号";
+      const title = target === "fish" ? "扫码绑定她的 B站 账号" : "扫码登录主人的 B站 账号";
       const live = state.phase === "waiting" || state.phase === "scanned";
       return h("div", { className: "qbw-modal-backdrop", onClick: (e) => { if (e.target === e.currentTarget) close(); } },
         h("div", { className: "qbw-modal", style: { maxWidth: "430px" } },
@@ -4249,10 +4249,10 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
               target === "owner"
                 ? "只保存 cookie 用来读取偏好；不会用主人号发评论/动态。"
                 : "绑定后她会用这个号看视频、评论、发动态。"),
-            state.expected?.mid ? h("p", { className: "qbw-hint", style: { textAlign: "center" } }, `期望账号：${state.expected.name || (target === "fish" ? "小肥鱼" : "主人")}（${state.expected.mid}）；扫错号会被拒绝。`) : null,
+            state.expected?.mid ? h("p", { className: "qbw-hint", style: { textAlign: "center" } }, `期望账号：${state.expected.name || (target === "fish" ? "她" : "主人")}（${state.expected.mid}）；扫错号会被拒绝。`) : null,
             target === "fish" ? h("label", { className: "qbw-hint", style: { display: "flex", gap: "6px", alignItems: "center", justifyContent: "center", marginTop: "8px" } },
               h("input", { type: "checkbox", checked: allowSameAsOwner, onChange: (e) => setAllowSameAsOwner(e.target.checked) }),
-              "我只有一个 B站 号（主人=小肥鱼），允许用主人号当小肥鱼") : null) : null,
+              "我只有一个 B站 号（主人就是她），允许用主人号当她的号") : null) : null,
           state.phase === "confirmed" ? h("div", null,
             h("p", { style: { textAlign: "center", fontSize: "15px", color: "var(--qbw-ok-text)", fontWeight: 600 } }, "✅ 登录成功"),
             h("p", { style: { textAlign: "center" } },
@@ -4287,7 +4287,7 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
     }
 
     // ── 口味权重 / 一键抓取 ─────────────────────────────────────────────────
-    // 用户反馈（2026-10-23）：小肥鱼总盯着一两个偏好，而且新用户不知道「爱看」填什么。
+    // 用户反馈（2026-10-23）：她总盯着一两个偏好，而且新用户不知道「爱看」填什么。
     // 这个组件做两件事：① 每个偏好一个 0~5 的权重；② 从用户自己的 B站 数据里抓候选词，
     // 勾选后填进「爱看」（不自动保存，仍走底部「保存」）。
     function TasteEditor({ cfg, set, toast }) {
@@ -4415,19 +4415,19 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
           h(Btn, { kind: "qbw-btn2", onClick: addWord, disabled: !newWord.trim() }, "+ 加到爱看"),
           h("select", { className: "qbw-select", value: target, onChange: (e) => setTarget(e.target.value), title: "抓谁的口味" },
             h("option", { value: "owner" }, "抓取主人"),
-            h("option", { value: "fish" }, "抓取小肥鱼"),
+            h("option", { value: "fish" }, "抓取她的账号"),
             h("option", { value: "both" }, "两者都抓")),
           h(Btn, { onClick: runScan, disabled: scanning }, scanning ? "抓取中…" : "一键抓取我的偏好")),
         accounts ? h("div", { className: "qbw-hint", style: { marginTop: "4px" } },
           "主人账号：", accounts.owner?.configured ? `${accounts.owner.name || "（未取到昵称）"}（${accounts.owner.mid}）已扫码登录` : "未登录（点抓取会弹二维码）",
-          " · 小肥鱼：", accounts.fish?.configured ? `${accounts.fish.name || "（未取到昵称）"}（${accounts.fish.mid}）已绑定` : "未绑定（B站 页可扫码）") : null,
+          " · 她：", accounts.fish?.configured ? `${accounts.fish.name || "（未取到昵称）"}（${accounts.fish.mid}）已绑定` : "未绑定（B站 页可扫码）") : null,
         h("div", { className: "qbw-hint", style: { marginTop: "4px" } },
           "抓取是只读的：读当前选中账号的观看历史 / 收藏夹 + 本地观看记录；不读浏览器登录的账号、不读 QQ 聊天、不点赞、不改账号。",
           "抓主人需要先用主人的 B站 App 扫二维码；扫错号会被拒绝。"),
         scanErr ? h("div", { className: "qbw-err", style: { marginTop: "6px" } }, `✗ ${scanErr}`) : null,
         scan ? h("div", { style: { marginTop: "8px" } },
           (scan.accounts ?? []).length ? h("div", { className: "qbw-hint" },
-            `抓取账号：${(scan.accounts ?? []).map((item) => `${item.role === "owner" ? "主人" : "小肥鱼"} ${item.name || item.mid}（${item.mid}）`).join(" · ")}`) : null,
+            `抓取账号：${(scan.accounts ?? []).map((item) => `${item.role === "owner" ? "主人" : "她"} ${item.name || item.mid}（${item.mid}）`).join(" · ")}`) : null,
           h("div", { className: "qbw-hint" }, `来源：${(scan.sources ?? []).map((item) => `${item.ok ? "✓" : "✗"} ${item.name}${item.items != null ? `（${item.items}）` : ""}${item.error ? ` ${item.error}` : ""}`).join(" · ")}`),
           candidates.length ? h("div", { className: "qbw-chips" }, candidates.map((item) => {
             const already = exists(item.keyword);
@@ -4467,7 +4467,7 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
         try {
           const r = await api("/bili/account/verify", { method: "POST", body: { target } });
           setAccountCheck((s) => ({ ...s, [target]: r }));
-          if (r.ok) toast(`✓ ${target === "owner" ? "主人" : "小肥鱼"} 登录有效：${r.account?.name}（${r.account?.mid}）`);
+          if (r.ok) toast(`✓ ${target === "owner" ? "主人" : "她"} 登录有效：${r.account?.name}（${r.account?.mid}）`);
           else toast(`✗ 核查失败：${r.error || "原因不明"}`);
           await loadAccounts();
         } catch (e) {
@@ -4495,7 +4495,7 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
         h("h4", null, "B站 登录账号"),
         h("div", { className: "qbw-hint", style: { marginTop: "2px" } },
           "显示扫码登录的账号；「核查」会读凭据文件再问一次 B站，确认登录还有效、mid 没串。"),
-        [["fish", "小肥鱼"], ["owner", "主人"]].map(([target, label]) => {
+        [["fish", "她"], ["owner", "主人"]].map(([target, label]) => {
           const acc = target === "owner" ? accounts?.owner : accounts?.fish;
           const chk = accountCheck[target] || {};
           return h("div", { key: target, style: { marginTop: "8px", padding: "8px 10px", border: "1px solid rgba(127,127,127,.2)", borderRadius: "8px" } },
@@ -4563,9 +4563,9 @@ F("socialV2.voice.ffmpegPath", "ffmpeg 路径", "留空走 PATH", "text", { wide
           h("h4", null, "B站 账号"),
           h("div", { className: "qbw-kv" }, h("span", null, "登录态"), h("span", null, bili.available ? `记忆已生成 · ${bili.briefChars ?? 0} 字` : "暂无记忆（先扫码登录）")),
           h("div", { className: "qbw-kv" }, h("span", null, "隐私复检"), h("span", null, bili.blocked ? "命中拦截" : "通过")),
-          h("p", null, "推荐扫码登录小肥鱼（用 B站 App 扫一扫）；手动粘贴 cookie 和待审核队列在「高级设置」里。"),
+          h("p", null, "推荐扫码登录她的 B站 账号（用 B站 App 扫一扫）；手动粘贴 cookie 和待审核队列在「高级设置」里。"),
           h("div", { className: "qbw-actions", style: { borderTop: "none", marginTop: "6px", paddingTop: "0" } },
-            h(Btn, { onClick: () => setQrFish(true), disabled: !!busy }, "扫码登录小肥鱼"))),
+            h(Btn, { onClick: () => setQrFish(true), disabled: !!busy }, "扫码登录她"))),
         h(QqShareSection, { qq, set: setQqPath, data: automation, busy, setBusy, toast }),
         h(Section, { title: "作息窗口", note: "C 模式：每个窗口至少 1 次；全天上限见「每天最多醒来」，剩余次数按该时段最近评分分配，相邻两次至少隔「最小间隔」", defaultOpen: true },
           h("div", { style: { padding: "6px 0" } }, h(WindowsEditor, { value: cfg?.night?.windows, onChange: (v) => set(["night", "windows"], v) }))),

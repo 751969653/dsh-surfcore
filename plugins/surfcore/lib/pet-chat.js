@@ -25,6 +25,7 @@ import { resolvePersonaFile } from './persona.js';
 import { memoryCardPromptBlock } from './memory-card.js';
 import { activeMemoryPaths, readCurrentCharacter, readPersonaLayerText } from '../../../src/character-persona.js';
 import { buildPersonaIdentity, personaNameFromCard } from '../../../src/persona-identity.js';
+import { stripSelfPrefix, currentRoleName } from '../../../src/self-name.js';
 import { composePersonaLayers } from '../../../src/persona-layers.js';
 import { adminFromSources } from '../../../src/admin-identity.js';
 import { appendMemoryInboxEvent } from '../../../src/memory-card.js?rev=20261025-pet-memory2';
@@ -80,12 +81,13 @@ export function clipForVoice(text, max = 120) {
   return `${sliceHead(head, max - 1).trim()}…`;
 }
 
-/** 模型偶尔会回「小肥鱼：xxx」/ 引号 / markdown；气泡里不需要这些壳。 */
+/** 模型偶尔会回「角色名：xxx」/ 引号 / markdown；气泡里不需要这些壳。 */
 export function cleanReply(text) {
   let out = String(text ?? '').trim();
   out = out.replace(/^```[a-zA-Z]*\n?/, '').replace(/```$/, '').trim();
   out = out.replace(/^\*\*([\s\S]+)\*\*$/, '$1').trim();
-  out = out.replace(/^(小肥鱼|我|她)\s*[:：]\s*/, '').trim();
+  // 前缀可能是当前角色名，也可能是「我 / 她」这类自称；角色名不能写死。
+  out = stripSelfPrefix(out);
   out = out.replace(/^["“「『]([\s\S]*)["”」』]$/, '$1').trim();
   return sliceHead(out, 600);
 }
@@ -281,7 +283,9 @@ export function createPetChatService({ ctx, stateDir, pluginLog = () => {}, toke
     let name = String(cur?.name || '').trim();
     if (!name) {
       const heading = persona.match(/^#\s*([^\n#]{1,40})/m);
-      name = heading ? heading[1].trim() : '小肥鱼';
+      // 兜底别用开发者的角色名：用户从零养鱼、人格卡还没写标题时，
+      // 桌宠窗口会顶着别人的名字。
+      name = heading ? heading[1].trim() : (currentRoleName() || '这个角色');
     }
     return { id: cur?.id || '', name, persona, personaFile, hasPersona: Boolean(persona) };
   }

@@ -202,7 +202,7 @@ const SAFE_EXACT = new Set([
   // 小耳朵（dsh-fish-ears 插件注册的三个工具）：ears_status 只读本机状态；
   // ears_model 只下载/切换本地模型档位（写 ~/.dsh/fish-ears）；ears_transcribe 听音频——
   // 本地引擎不出网，只有「听不出 / 要理解 / 超长音频」时才把音频传云端方舟，
-  // 且有每日 30 次 / 900 秒额度兜底。2026-11-27 用户要求「对接大肥鱼，让她真的能听」。
+  // 且有每日 30 次 / 900 秒额度兜底。2026-11-27 用户要求「让她真的能听」。
   'ears_status',
   'ears_transcribe',
   'ears_model',

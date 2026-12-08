@@ -141,11 +141,6 @@
     "enabled": true,
     "maxReplyChars": 500,
     "mustReplyKeywords": [
-      "deepseek",
-      "小鲸鱼",
-      "大肥鱼",
-      "鲸鱼",
-      "d指导",
       "在吗"
     ],
     "contextWindow": 20,
@@ -224,7 +219,6 @@
       "recommendedSleepMaxMs": 7200000,
       "recommendedProbability": 0.05,
       "recommendedKeywords": [
-        "小鲸鱼",
         "DeepSeek",
         "deepseek",
         "DS",
@@ -235,8 +229,6 @@
         "D师傅",
         "d师傅",
         "深度求索",
-        "大肥鱼",
-        "鲸鱼",
         "DeepSeek V3",
         "DeepSeek R1",
         "R1"

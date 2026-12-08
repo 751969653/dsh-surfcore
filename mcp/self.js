@@ -1,4 +1,4 @@
-// self —— 让小肥鱼自己"长"：她可以把相处里发现的变化写进自己的成长档案。
+// self —— 让她自己"长"：她可以把相处里发现的变化写进自己的成长档案。
 //
 // 为什么需要这个 MCP：
 //   QQ 会话里她没有文件工具（白名单只放行 QQ MCP + 只读 MCP），所以"自我完善性格"
@@ -24,6 +24,7 @@ import os from 'node:os';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { currentRoleName } from '../src/self-name.js';
 
 const SURFCORE_HOME = process.env.SURFCORE_HOME || path.join(os.homedir(), '.dsh', 'surfcore');
 const CHARACTERS_DIR = path.join(SURFCORE_HOME, 'characters');
@@ -53,7 +54,18 @@ function currentCharDir() {
       return { id, dir: path.join(CHARACTERS_DIR, id) };
     }
   } catch {}
-  return { id: 'char-mwsvzmin', dir: path.join(CHARACTERS_DIR, 'char-mwsvzmin') };
+  // current.json 缺失/损坏时，退到 characters/ 下第一个真角色目录。
+  // 以前这里写死 'char-mwsvzmin'（开发者本机的角色 id），新用户那儿这个目录根本不存在，
+  // 成长档案就写到不存在的路径上、静默失败。
+  try {
+    for (const e of fs.readdirSync(CHARACTERS_DIR, { withFileTypes: true })) {
+      if (!e.isDirectory()) continue;
+      const dir = path.join(CHARACTERS_DIR, e.name);
+      if (fs.existsSync(path.join(dir, 'character.json'))) return { id: e.name, dir };
+    }
+  } catch {}
+  // 一个角色都没有（从零养鱼的第一天）：给一个固定 id，调用方 mkdir 后会写进这里。
+  return { id: 'char-default', dir: path.join(CHARACTERS_DIR, 'char-default') };
 }
 
 function growthFile() {
@@ -113,10 +125,11 @@ function charName() {
   const { dir } = currentCharDir();
   try {
     const c = JSON.parse(fs.readFileSync(path.join(dir, 'character.json'), 'utf8'));
-    return String(c?.name || '小肥鱼');
-  } catch {
-    return '小肥鱼';
-  }
+    const name = String(c?.name || '').trim();
+    if (name) return name;
+  } catch {}
+  // 角色卡里没写名字（新用户从零养鱼，还没起名）时别回落到开发者的角色名。
+  return currentRoleName() || '这个角色';
 }
 
 function readNotes() {

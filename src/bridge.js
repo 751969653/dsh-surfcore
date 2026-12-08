@@ -78,6 +78,7 @@ import { createGateEventStore } from './gate-events.js';
 import { normalizeAllowlist, pickBacklogSessions } from './allowlist.js';
 import { pickPeerAlias, buildPeerAliasTag } from './callname.js';
 import { buildPersonaIdentity, personaNameFromCard } from './persona-identity.js';
+import { roleAliases, roleNameOr } from './self-name.js';
 import { evaluateWakeBudget, evaluateOutbound, isFreeWakeReason, localDayStart } from './token-guard.js';
 import {
   blockMessage, evaluateBudget, localDayKey, readBudget, readDailyUsage,
@@ -971,7 +972,9 @@ function loadConfig() {
       surrenderProbability: 0,        // 已弃用：桥接不再直接生成退让短句（避免割裂），保留字段兼容旧配置
       // 摘要与展示
       maxReplyChars: 500,             // 单条 QQ 消息安全长度上限（防 AI 出 bug；分句交给 AI 用空格控制）
-      mustReplyKeywords: ['deepseek', '小鲸鱼', '大肥鱼', '鲸鱼', 'd指导', '在吗'],
+      // 必回关键词：这里只放「与角色无关的通用词」。角色名/别名由 roleAliases()
+      // 在运行时并进来（见 mustReplyKeywords()），所以别人用自己的角色名也能被叫醒。
+      mustReplyKeywords: ['在吗'],
       // 真人式多消息分条发送：按空格分句，AI 用空格表示“这里要分成下一条”
       burstEnabled: true,             // 总开关：是否允许按空格拆成多条 QQ 消息
       burstIntervalMinMs: 1000,       // 条间随机间隔下限（毫秒）
@@ -1030,7 +1033,7 @@ function loadConfig() {
         recommendedSleepMinMs: 300000,
         recommendedSleepMaxMs: 7200000,
         recommendedProbability: 0.05,
-        recommendedKeywords: ['小鲸鱼', 'DeepSeek', 'deepseek', 'DS', 'D老师', 'd老师', 'D指导', 'd指导', 'D师傅', 'd师傅', '深度求索', '大肥鱼', '鲸鱼', 'DeepSeek V3', 'DeepSeek R1', 'R1'],
+        recommendedKeywords: ['DeepSeek', 'deepseek', 'DS', 'D老师', 'd老师', 'D指导', 'd指导', 'D师傅', 'd师傅', '深度求索', 'DeepSeek V3', 'DeepSeek R1', 'R1'],
         recommendedAtMention: true,
         recommendedNameMention: true,
         recommendedQuestion: true,
@@ -7348,7 +7351,7 @@ async function main() {
           return;
         }
         // ── 转告主人（跨会话窄口子）──────────────────────────────────────
-        // 2026-12-07 用户报：某群友（private:<群友QQ>）让大肥鱼转告主人一件事，
+        // 2026-12-07 用户报：某群友（private:<群友QQ>）让角色转告主人一件事，
         // 她在那个会话里只有**那个会话**的令牌，而 agentTokenOk() 是按 key 校验令牌的 ⇒
         // 想发 private:<主人QQ> 一律 403。结果她嘴上对群友说「提了」，一个字都没真发出去。
         // 这里开一条专用窄口子：任何活跃会话都能用**自己**的令牌往主人私聊发一条。
@@ -11117,6 +11120,20 @@ async function main() {
     return out;
   }
 
+  // 必回关键词 = 配置里写的（与角色无关的通用词）+ 当前角色名/别名。
+  // 角色名不写进默认值：用户从零养鱼时他的角色叫别的名字，写死「小鲸鱼/大肥鱼」
+  // 会导致「别人提他自己角色的名字反而不理」。
+  function mustReplyKeywords() {
+    const base = Array.isArray(cfg.social?.mustReplyKeywords) ? cfg.social.mustReplyKeywords.map(String) : [];
+    const seen = new Set(base.map((k) => k.toLowerCase()));
+    for (const alias of roleAliases()) {
+      if (!alias || seen.has(alias)) continue;
+      seen.add(alias);
+      base.push(alias);
+    }
+    return base;
+  }
+
   function defaultWakeConfigV2() {
     const w = cfg.socialV2?.wake ?? {};
     const defaultMode = w.defaultMode === 'active' ? 'active' : 'diving';
@@ -11136,7 +11153,16 @@ async function main() {
         atMention: w.recommendedAtMention !== false,
         nameMention: w.recommendedNameMention !== false,
         speakerIds: [],
-        keywords: Array.isArray(w.recommendedKeywords) ? w.recommendedKeywords.map(String) : [],
+        keywords: (() => {
+          const base = Array.isArray(w.recommendedKeywords) ? w.recommendedKeywords.map(String) : [];
+          const seen = new Set(base.map((k) => k.toLowerCase()));
+          for (const alias of roleAliases()) {
+            if (!alias || seen.has(alias)) continue;
+            seen.add(alias);
+            base.push(alias);
+          }
+          return base;
+        })(),
         question: w.recommendedQuestion !== false,
         poke: w.recommendedPoke !== false,
         anyMessage: defaultMode === 'active',
@@ -12447,7 +12473,7 @@ async function main() {
     const selfId = String(event?.self_id ?? '');
     if (selfId && lower.includes('@' + selfId)) return true;
     if (selfNickname && (lower.includes('@' + selfNickname) || lower.includes(selfNickname))) return true;
-    for (const kw of (cfg.social?.mustReplyKeywords ?? [])) {
+    for (const kw of mustReplyKeywords()) {
       if (lower.includes(String(kw).toLowerCase())) return true;
     }
     if (isDirectedAtAi(textContent)) return true;
@@ -12457,7 +12483,11 @@ async function main() {
   // 是否"直接针对 AI"的提问/挑战：提到 AI 相关词且带疑问/比较，或对"你"开火，或追问催促
   function isDirectedAtAi(textContent) {
     const lower = String(textContent ?? '').toLowerCase();
-    const aiMention = /deepseek|claude|chatgpt|gpt|肥鱼|小鲸鱼|鲸鱼|d指导|d老师|d师傅|深度求索|\bds\b|ai|人工智障|机器人|模型/.test(lower);
+    // 角色名/别名算「在说我」：别人提她的名字就是在说她。
+    for (const alias of roleAliases()) {
+      if (alias && lower.includes(alias)) return true;
+    }
+    const aiMention = /deepseek|claude|chatgpt|gpt|鲸鱼|d指导|d老师|d师傅|深度求索|\bds\b|ai|人工智障|机器人|模型/.test(lower);
     const challenge = /强|弱|行不行|能不能|会不会|是不是|一半|水平|垃圾|废物|白嫖|菜|不如|厉害|赢|输|比.*强|比.*弱/.test(lower);
     const question = /[?？吗呢吧]|怎么|为什么|哪|谁/.test(lower);
     if (aiMention && (question || challenge)) return true;
@@ -12475,7 +12505,7 @@ async function main() {
   function isMustReplyText(textContent) {
     const lower = String(textContent ?? '').toLowerCase();
     if (selfNickname && (lower.includes('@' + selfNickname) || lower.includes(selfNickname))) return true;
-    for (const kw of (cfg.social?.mustReplyKeywords ?? [])) {
+    for (const kw of mustReplyKeywords()) {
       if (lower.includes(String(kw).toLowerCase())) return true;
     }
     if (isDirectedAtAi(textContent)) return true;
@@ -12866,7 +12896,7 @@ async function main() {
       if (reach.checked && !reach.ok) {
         markPurposeSkip(purposeState, { now, reason: 'not-friend', nextFireAt: now + 6 * 60 * 60 * 1000 });
         savePurposeState();
-        log(`[目的] 暂不出发：管理员 ${owner} 不在小肥鱼好友列表（QQ 会拒收私聊）`);
+        log(`[目的] 暂不出发：管理员 ${owner} 不在她的好友列表（QQ 会拒收私聊）`);
         return { ok: false, reason: 'not-friend', error: '目标不在好友列表' };
       }
     }
@@ -13950,7 +13980,10 @@ async function main() {
   function personaIdentityText() {
     let owner = '主人';
     try { owner = String(adminIdentity()?.displayName || '主人').trim() || '主人'; } catch {}
-    return buildPersonaIdentity({ name: personaNameFromCard(roleRawContent(), selfDisplayName || '这个角色'), owner });
+    // 兜底顺序：人格卡标题 → 当前角色名（characters/current.json）→ QQ 昵称 → 泛称。
+    // 角色名排在 QQ 昵称前面：昵称可能带符号/被改，角色名才是用户自己定的。
+    const fallbackName = roleNameOr(selfDisplayName || '这个角色');
+    return buildPersonaIdentity({ name: personaNameFromCard(roleRawContent(), fallbackName), owner });
   }
 
   function personaInjectionMode() {
@@ -15684,7 +15717,7 @@ async function main() {
     proactiveCheck: 20
   };
 
-  // 唤醒原因可能带子类型（如 keyword:小鲸鱼、speaker:昵称），取冒号前的基名计算优先级。
+  // 唤醒原因可能带子类型（如 keyword:角色名、speaker:昵称），取冒号前的基名计算优先级。
   function wakePriorityV2(reason) {
     const base = String(reason ?? '').split(':')[0];
     return WAKE_PRIORITY[base] ?? 0;

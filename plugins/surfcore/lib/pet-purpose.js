@@ -40,6 +40,7 @@ import {
   summarizePurposeState,
 } from '../../../src/purpose-engine.js';
 import { activeBiliDir, activeMemoryPaths } from '../../../src/character-persona.js';
+import { stripSelfPrefix } from '../../../src/self-name.js';
 import { QQ_STATE_DIR } from './paths.js';
 import { readQqConfig, readUnified, writeJsonAtomic } from './store.js';
 
@@ -514,7 +515,7 @@ export function createPetPurposeService({ chat, tokenBudget = null, pluginLog = 
       }
       // 模型偶尔会带引号/名字前缀/半句解释；气泡和语音都只要那句话。
       text = text.replace(/^["“「『]([\s\S]*)["”」』]$/, '$1').trim();
-      text = text.replace(/^(小肥鱼|我|她)\s*[:：]\s*/, '').trim();
+      text = stripSelfPrefix(text);
       if (!text) {
         applyPurposeOutcome(state, {
           now: Date.now(), config: p.config, outcome: 'silent', text: '', planned: selection.purpose,

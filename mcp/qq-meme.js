@@ -1,4 +1,4 @@
-// qq-meme —— 让"小肥鱼"自己上网找表情、存进 QQ 收藏表情的只读+受限写入工具。
+// qq-meme —— 让她自己上网找表情、存进 QQ 收藏表情的只读+受限写入工具。
 //
 // 为什么单独一个 MCP：
 //   SnowLuma 自带的 qq_collect_sticker 只能收藏"当前会话里别人发的"图，
@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { roleNameOr } from '../src/self-name.js';
 
 // 路径全部按"装在哪就在哪"推出来，不写死任何人的用户名：
 //   ROOT     = 本文件上一级（仓库根）；可用 SURFCORE_HOME 覆盖
@@ -481,7 +482,7 @@ server.tool(
 // ── selfie：生成一张「我此刻的样子」并发到 QQ ─────────────────────────────
 // 为什么要有它：image_generate 是宿主侧工具，会被 QQ 桥接白名单挡掉；而且它出图只显示在
 // DSH 会话里，不会到 QQ。这里一步做完：调 image-studio 的本地 HTTP 接口出图 → 取 outputs/
-// 下的文件 → 用 SnowLuma 发图片段。人物固定「小肥鱼」，服饰/场景按参数或当前穿着。
+// 下的文件 → 用 SnowLuma 发图片段。人物固定是当前角色，服饰/场景按参数或当前穿着。
 const IMAGE_STUDIO_ROOT = path.join(DSH_HOME, 'image-studio');
 
 let cachedOrigin = '';
@@ -802,7 +803,9 @@ server.tool(
 
       const body = {
         prompt: [shot, prompt, castSentence, ANATOMY].filter(Boolean).join('，'),
-        characters: ['小肥鱼', ...castNames],
+        // 主角是「当前角色」，不是写死的某个人：用户从零养鱼时他的角色不叫小肥鱼，
+        // 写死会导致 image-studio 里查不到人物参考图（它只会记一条 unresolved 然后照画路人）。
+        characters: [roleNameOr('小肥鱼'), ...castNames],
         aspect: '3:4',
       };
       const outfitName = String(outfit || '').trim() || autoOutfitName(scene, prompt);
