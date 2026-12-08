@@ -118,6 +118,16 @@ A1–A4 任何一条没答，就停在那里等，**不许拿默认值自己编*
   git --version
   npx --version
 
+再查 DSH 的版本（**这一条必须查，别跳过**）。二选一，用哪个都行：
+
+  A) 还没 clone 仓库时，用这条（不依赖仓库，直接读 Windows 注册表）：
+     (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'DeepSeek Harness' } | Select-Object -First 1).DisplayVersion
+
+  B) 已经 clone 了仓库，用这个脚本（它还会自己比对最低版本）：
+     node scripts/check-dsh-version.mjs
+
+（B 找不到 DSH 时会明确说「没找到」，不会瞎猜；退出码 0 就是版本够。）
+
 再查一下有没有 NVIDIA 显卡（A4 选 B 的话必须有）：
 
   nvidia-smi --query-gpu=name,memory.total --format=csv
@@ -125,7 +135,8 @@ A1–A4 任何一条没答，就停在那里等，**不许拿默认值自己编*
 要求：
 - Node 必须 >= 22.13。低于这个版本就停下，告诉我先升级 Node。
 - git 没有的话告诉我，我改用 zip 方案（见最后一节「没有 git 怎么办」）。
-- DSH 版本要在 0.2.1-rc.2 或更新（设置 → 关于 里能看到）。
+- DSH 版本要在 0.2.1-rc.2 或更新。用 A 的话你自己比一下；
+  用 B 的话退出码 0 就是满足，非 0 就停下告诉我，把它的输出贴给我。
 - 如果 A4 选了 B 但 nvidia-smi 报「不是内部或外部命令」或显存 < 6G，
   **停下来告诉我选不了 B，让我改 A 或 C**，不要硬装。
 
@@ -134,27 +145,33 @@ A1–A4 任何一条没答，就停在那里等，**不许拿默认值自己编*
 ==================== 第 1 步：装 11 个第三方插件 ====================
 
 用你的 plugin_manager 工具，action=install_bundle，target 依次用下面这 11 个值。
-**顺序不要改**（第 7、8、11 个后面要打补丁，补丁是按这些版本写的）。
+**顺序不要改**（第 3、7、8、11 个后面要打补丁，补丁是按这些版本写的）。
 
   1.  dsh-meme@0.1.86
   2.  dsh-memewiki@github:thawline/dsh-memewiki#588ec315a3c231e38e59ee00a79316d8eea2b3cb
   3.  dsh-feiyu-mood@0.9.6
-  4.  dsh-breeze-claim@github:mi-tuan/dsh-breeze-claim
+  4.  dsh-breeze-claim@github:mi-tuan/dsh-breeze-claim#0180c8bc60af538965e7e842587884881d24e0a2
   5.  dsh-pet@0.4.13
   6.  billion-context@0.1.218
   7.  dsh-image-studio@github:aa1355721445-lgtm/dsh-image-studio#fbd8f662f29546c2574a21f8c17ae1bc68c9498a
   8.  dsh-daily-schedule@github:aa1355721445-lgtm/dsh-daily-schedule#eb6335a7e621add197c355ca4a48ea8231e3dcd3
-  9.  dsh-fish-ears@github:751969653/dsh-fish-ears
-  10. dsh-fish-mouth@github:751969653/dsh-fish-mouth
-  11. universal-body-clock@github:zxhahhhh/universal-body-clock
+  9.  dsh-fish-ears@github:751969653/dsh-fish-ears#e72312eab7db632cb488ad2cb1ca284ae7d34a2f
+  10. dsh-fish-mouth@github:751969653/dsh-fish-mouth#f14c147510c535ed6c9f3332614e2250748412ec
+  11. universal-body-clock@github:zxhahhhh/universal-body-clock#0d95a46bebee68840a2d01327b8948d3a211b6d8
 
 注意事项：
-- 版本号是 pin 死的，不要「顺手升到最新」。第 7、8、11 个后面要打补丁，
-  补丁是按这些版本写的，换版本会打不上。
+- 11 个全部 pin 死在具体的版本号或 commit 上，不要「顺手升到最新」。
+  第 3、7、8、11 个后面要打补丁，补丁是按这些版本写的，换版本会打不上。
 - 如果某个包报「版本不满足 DSH 要求」，把报错原文贴给我，不要自己改版本号。
 - 如果 plugin_manager 工具不在你的工具列表里：改成用 DSH 界面装（设置 → 插件 → 添加插件），
   或者让我手动装。做完告诉我你用了哪种方式。
+- **如果 target 里带 `github:` 的那几个报「无法解析」/「unsupported spec」**：
+  把 `包名@github:owner/repo#sha` 拆成不带别名再试一次，即 `github:owner/repo#sha`；
+  还不行就试 `git+https://github.com/owner/repo.git#sha`。
+  两种都失败就停下告诉我，别自己换版本。
 - 装完用 plugin_manager action=list_bundles 确认这 11 个都在、且 enabled=true。
+  有哪个 enabled=false，用 plugin_manager action=set_plugin target=<那个包名> enabled=true 打开它，
+  再 list_bundles 确认。**不要靠重装来「修」enabled**，也不要往下走之前跳过这一步。
 
 ==================== 第 2 步：装主程序 SurfCore ====================
 
@@ -193,23 +210,52 @@ A1–A4 任何一条没答，就停在那里等，**不许拿默认值自己编*
   a) 把仓库里的 qq-chat / qq-chat-v2 两套 agent preset 装进去
   b) 往 profile 的 cordis.patch.yml 写 6 个 MCP server
   c) 把 surfcore 这个 bundle 接进 profile
-  d) 尝试跑 dsh plugin install
+  d) 尝试跑 dsh plugin install（**会自动去找 dsh 命令，不要求它在 PATH 里**）
 
-最后一行出现 "Done. Restart DSH" 就算成功。
+**怎么算成功：退出码 0，且最后一行出现 "Done. Restart DSH"。**
+两个都要满足。只有 "Done" 没有退出码 0，或者退出码 0 但没打出 "Done"，都算失败。
+
+**关于第 d 步**：它自己会按「安装目录布局 → 注册表 InstallLocation → PATH」
+依次找 dsh 命令，正常情况下你什么都不用配。三种走向：
+  - 打出 `使用 dsh CLI: ...` 并 `OK` → 正常。
+  - 打出 `未找到 dsh 命令，跳过自动安装（不视为失败）` → **这不是失败**，
+    退出码仍然是 0，继续往下走。DSH 首次启动时会自己装。
+  - 打出 `dsh plugin install 返回退出码 N` 并回滚 → 这才是真失败，
+    把完整输出贴给我。
+
+如果脚本确实找不到 dsh 命令、而你知道它装在哪（Windows 通常在
+`<DSH 安装目录>\resources\runtime\cli\bin\dsh.cmd`），可以设环境变量 DSH_CLI 指过去再跑：
+  $env:DSH_CLI = 'D:\Program Files\Deepseek Harness\resources\runtime\cli\bin\dsh.cmd'
+
+**profile 名字记下来**：脚本输出里有一行
+  profile: <名字>
+直接就是 profile 名。下一行 `profile package.json ensured: ...\profiles\<名字>\package.json` 里也有。
+把它记住，第 6 步和第 7 步要用。
+（也可以单独跑 `node scripts/detect-profile.mjs`，它直接打印这个名字。）
 
 ==================== 第 4 步：打 5 个补丁 ====================
 
+这是把对第三方插件包的 5 处本地改动补回去（因为 npm/dsh 重新解包会覆盖掉）。
+
+**直接打，不要先 --check：**
+
   node patches/apply-patches.mjs
 
-这是把对第三方插件包的 5 处本地改动补回去（因为 npm/dsh 重新解包会覆盖掉）。
-它会打印 5 行，每行是「已打补丁」或「已就绪」，最后一行 "全部就绪"。
-
-先跑一次只检查不改文件：
+**怎么算成功：只看退出码。退出码 0 = 成功；非 0 = 失败。**
+（不要只看最后一行，也不要把「可打补丁」「待处理」「跳过」当成通过。）
+打完之后再跑一次确认：
 
   node patches/apply-patches.mjs --check
 
-如果某一行显示「对不上」或「目标文件不存在」，把那一行贴给我 ——
-说明那个包没装上，或者版本不对，回到第 1 步查。
+退出码 0 才算这步过了。如果退出码非 0，把**完整输出**贴给我，别自己改补丁。
+
+输出里这几个词的意思（看词判断卡在哪）：
+  - 「已打补丁」= 刚打上，成功
+  - 「已就绪」  = 之前已经打过，正常
+  - 「可打补丁」/「待处理」= 还没打。说明你刚才没跑不带 --check 的那次，
+    或者补丁被重装依赖冲掉了。跑一次不带 --check 的。
+  - 「跳过（这个包没装）」= 那个插件没装上。回第 1 步查，别往下走。
+  - 「失败（上下文对不上）」= 那个包版本变了。停下来告诉我，不要自己改补丁。
 
 补丁清单（给你理解用，不用你手动改）：
   - dsh-image-studio/lib/compose.js      指定服饰时，参考图里人物自带的衣服不许照搬
@@ -247,10 +293,20 @@ SnowLuma 的地址和令牌属于第二遍，现在不用问我也别猜。填�
 
   node scripts/test-version.mjs
   node scripts/detect-profile.mjs
+  node scripts/check-dsh-version.mjs
+  node patches/apply-patches.mjs --check
+
+四条**退出码都是 0** 才算这一步过；任何一条非 0，把完整输出贴给我，别自己改。
 
 然后读取 %USERPROFILE%\.dsh\profiles\<第3步的 profile>\package.json，
 确认 dsh.profile.bundles 数组里有 "surfcore"。
 再确认同一个文件里 dependencies 有 "surfcore" 且值是 link: 开头。
+
+最后跑一遍仓库自带的自检套件（它会把上面这些再覆盖一遍，多花十几秒）：
+
+   node scripts/test-audit.mjs
+
+最后一行出现 `Audit suite: N/N scripts passed.` 才算过。
 
 ==================== 第 7 步：输出「需要你填的东西」，然后结束 ====================
 
@@ -380,8 +436,11 @@ SnowLuma 的地址和令牌属于第二遍，现在不用问我也别猜。填�
 先核对清单里的值跟我实际机器对得上，对不上就停下来问我，别猜。
 特别确认：
 - 安装路径那个目录真的存在，且下面有 config.json
-- DSH 真的重启过了（读 %USERPROFILE%\.dsh\profiles\<清单里的 profile>\package.json，
-  看 mtime 是不是刚刚；再看 cordis.patch.yml 里这 6 个 MCP 都在）
+- DSH 真的重启过了。**最可靠的判断：看你自己的工具列表**——
+  如果里面有 `mcp__snowluma__`、`mcp__web-search-safe__` 这类开头的工具，
+  说明 MCP 已经加载，重启成功。一个都没有就是没重启（或者重启失败），
+  停下来让我重启，别自己去翻进程或文件时间。
+- 再顺手看一眼 cordis.patch.yml 里这 6 个 MCP 都在（这是配置写对了的证据）
 - 我标了「跳过」的项，就是真跳过，不要自己找替代值填上
 
 6 个 MCP 是：
@@ -396,8 +455,14 @@ SnowLuma 的地址和令牌属于第二遍，现在不用问我也别猜。填�
 
   node patches/apply-patches.mjs --check
 
-输出必须是「全部就绪」。如果重启或重装依赖把补丁冲掉了，
-跑一次不带 --check 的把它打回去，再 --check 一遍确认。
+看**最后一行**和**退出码**，不是看有没有「已就绪」：
+- 退出码 0 + 最后一行「全部就绪」= 5 个补丁都在。这才是通过。
+- 退出码 1 + 最后一行「N 个补丁还没打上」= 有补丁被冲掉了，
+  跑一次不带 --check 的把它打回去，再 --check 一遍确认。
+- 某行写「对不上」或「目标文件不存在」= 那个包没装上或版本不对，
+  停下来告诉我，别自己改补丁。
+
+（注意：「可打补丁」= 还没打，「已就绪」= 已经打好了。别把前者当成功。）
 
 ==================== 第 3 步：写四个配置文件 ====================
 
@@ -495,7 +560,8 @@ SnowLuma 的地址和令牌属于第二遍，现在不用问我也别猜。填�
     设置 → SurfCore → 诊断 → 一键安装（全部）
   这一步要**我点**（是界面按钮），你提醒我点，我点完告诉你。
   它会下 voice-cloud 语音包（~280MB）到
-    %USERPROFILE%\surfcore\state\voice-packs\voice-cloud
+    <A1 的安装路径>\state\voice-packs\voice-cloud
+  （默认安装路径下就是 %USERPROFILE%\dsh-surfcore\state\voice-packs\voice-cloud）
   装完那个目录下应该有 .venv 和 config.toml。
 
   · 选 B（全本地）的话，这里换成下 voice-local（~1.8GB 下载、装完占盘 ~7.6GB），

@@ -177,6 +177,8 @@ function backupOnce(file) {
 }
 
 let failed = 0;
+let pending = 0; // --check 模式下「能打但还没打」的个数
+let skipped = 0; // 目标包没装，补丁无从下手
 const manifest = readManifest();
 
 console.log(`patches → ${NODE_MODULES}`);
@@ -201,6 +203,7 @@ for (const p of manifest.patches) {
 
   if (!fs.existsSync(target)) {
     console.log(`${c.warn('跳过')} ${label} ${c.dim('（这个包没装）')}`);
+    skipped += 1;
     continue;
   }
   const original = fs.readFileSync(target, 'utf8');
@@ -216,6 +219,7 @@ for (const p of manifest.patches) {
     }
     if (CHECK) {
       console.log(`${c.warn('待处理')} ${label} ${c.dim('（--check，未改动）')}`);
+      pending += 1;
       continue;
     }
     if (wantStub) {
@@ -269,6 +273,7 @@ for (const p of manifest.patches) {
   }
   if (CHECK) {
     console.log(`${c.warn('可打补丁')} ${label} ${c.dim('（--check，未改动）')}`);
+    pending += 1;
     continue;
   }
   backupOnce(target);
@@ -277,7 +282,18 @@ for (const p of manifest.patches) {
 }
 
 if (failed) {
-  console.error(c.bad(`\n${failed} 个补丁没打上。`));
+  console.error(c.bad(`\n${failed} 个补丁没打上（上下文对不上）。`));
+  process.exit(1);
+}
+if (CHECK && pending) {
+  // --check 是「只看不改」，这里必须报未完成，否则调用方会把「还没打」当成「已经打好」。
+  console.error(c.warn(`\n${pending} 个补丁还没打上（--check 未改动）。跑一次不带 --check 的把它打上去。`));
+  process.exit(1);
+}
+if (skipped) {
+  // 目标包不在 = 那个插件没装上，补丁自然没落盘。不能报「全部就绪」。
+  console.error(c.warn(`\n${skipped} 个补丁的目标包没装，无法判断。先确认这些插件已安装：`));
+  console.error(c.dim('  plugin_manager action=list_bundles 看一遍，缺的回第 1 步补装。'));
   process.exit(1);
 }
 console.log(c.ok('\n全部就绪。重启 DSH 生效。'));
