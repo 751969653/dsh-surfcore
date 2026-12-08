@@ -21,6 +21,10 @@ const tests = [
   'test-mcp-servers-stdio.mjs',
   // 安装幂等：setup-dsh.mjs 跑两次结果一致、不残留旧路径。
   'test-setup-dsh-idempotent.mjs',
+  // dsh 命令定位：DSH Desktop 不放 dsh.cmd 进 PATH，找不到就装不下去。
+  'test-dsh-cli.mjs',
+  // DSH 版本门槛：太低时后面 bundle/MCP 会以各种奇怪方式失败，报错不指向版本。
+  'test-dsh-version.mjs',
 ];
 
 const present = tests.filter((t) => fs.existsSync(path.join(root, 'scripts', t)));
