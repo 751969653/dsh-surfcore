@@ -31,6 +31,7 @@ import { SOURCE_DSH_DEFAULT, defaultSelectionOf, effectiveChatModel, pinnedSelec
 import { isSpamCommandText } from './command-spam.js';
 import { discoverDshBaseUrl, isLoopbackBaseUrl, probeDshBaseUrl } from './dsh-port.js';
 import { AUDIO_EXTS, cleanupTemp, describeAudio, inspectAudio, listAudioFiles, parseTargetKey, processAudioVolume, resolveAudioProcessing, resolveAudioSource, safeJoinLibrary } from './send-voice-lib.js';
+import * as douyinVerify from './douyin-verify-notice.js';
 import { createVoicePacks } from './voice-packs.js';
 import { ImportError } from './voice-pack-import.js';
 import { discoverSnowLumaConnection, persistSnowLumaEndpoint, persistToken } from './snowluma-conn.js';
@@ -84,6 +85,7 @@ import {
   blockMessage, evaluateBudget, localDayKey, readBudget, readDailyUsage,
 } from './token-budget.js';
 import { createBiliMemory } from './bili-memory.js';
+import { createDouyinMemory } from './douyin-memory.js';
 import {
   appendMemoryInboxEvent, looksNoteworthyMessage, resolveMemoryCardPaths,
 } from './memory-card.js';
@@ -2041,6 +2043,17 @@ async function main() {
   });
   let biliDynamics = null;
   let biliShare = null;
+
+  // 抖音那边的痕迹：她刷过什么、主人分享过来什么。只读本机文件，不读私信正文。
+  const douyinMemory = createDouyinMemory({ log });
+  let douyinBriefCache = { at: 0, text: '' };
+  function douyinBriefBlock() {
+    const now = Date.now();
+    if (now - douyinBriefCache.at < 60_000) return douyinBriefCache.text;
+    const text = douyinMemory.briefBlock();
+    douyinBriefCache = { at: now, text };
+    return text;
+  }
 
   // ── 群聊黑话/网络用语学习（slang） ──────────────────────────────────────
   let slangEntries = [];
@@ -12752,6 +12765,7 @@ async function main() {
       ? biliMemory.briefBlock()
       : '';
     const memoryCardText = memoryCardPromptBlock(key);
+    const douyinBrief = douyinBriefBlock();
     return [
       roleLine,
       // 人格卡是动机的先验：她是什么样的人，决定她更容易被什么打动。
@@ -12760,6 +12774,7 @@ async function main() {
       adminText,
       memoryCardText ? `【记忆卡】\n${memoryCardText.slice(0, 2400)}` : '',
       biliBrief ? `【B站记忆】\n${biliBrief.slice(0, 1800)}` : '',
+      douyinBrief ? `【抖音记忆】\n${douyinBrief.slice(0, 900)}` : '',
     ].filter(Boolean);
   }
 
@@ -14061,7 +14076,8 @@ async function main() {
     const adminBlock = adminPromptLine(false);
     // 记忆卡：自己的长期记忆（角色卡是人设，记忆卡是经历）。插件已按 QQ 预算裁剪。
     const memoryBlock = memoryCardPromptBlock(key);
-    return [base, privatePeerLine(key), adminBlock, biliBrief, memoryBlock, voiceStatusLine(key)].filter(Boolean).join('\n\n');
+    const douyinBrief = douyinBriefBlock();
+    return [base, privatePeerLine(key), adminBlock, biliBrief, douyinBrief, memoryBlock, voiceStatusLine(key)].filter(Boolean).join('\n\n');
   }
   function currentRoleHint(key = '', personaMode = '') {
     return roleHintForMode('v1', key, personaMode);
@@ -15261,6 +15277,8 @@ async function main() {
       ? biliMemory.recallBlock(String(lastMsg.text || lastMsg.plain || ''))
       : '';
     const biliLine = biliBrief || biliRecall ? `${biliBrief}${biliRecall ? `${biliRecall}\n` : ''}\n` : '';
+    const douyinText = douyinBriefBlock();
+    const douyinLine = douyinText ? `${douyinText}\n\n` : '';
     // 记忆注入：叙事卡 + 向量召回并存（2026-11-24 用户要求）。
     // narrative 模式注入预渲染记忆卡；vector 模式下卡也保留，再叠一段按语义检索到的旧事。
     // 叙事侧必须带 key：dev 的按会话记忆隔离靠 memoryCardPromptBlock(key)。
@@ -15271,7 +15289,7 @@ async function main() {
     const memoryCardLine = memoryCardText ? `${memoryCardText}\n\n` : '';
     const conversationLine = conversationIdentityLineV2(key);
     const voiceLine = voiceStatusLine(key);
-    const base = roleLine + identityLine + conversationLine + provenanceLine + adminLine + biliLine + memoryCardLine + voiceLine + tokenLine + initialPromptLine + antiAiLine + proactiveLine + closureLine + stickerLine + stickerMatchLine + replyLine + statusLine + wakeLine + memoryLine + participationLine + fishGuardLine + tokenGuardLine + preSleepLine;
+    const base = roleLine + identityLine + conversationLine + provenanceLine + adminLine + biliLine + douyinLine + memoryCardLine + voiceLine + tokenLine + initialPromptLine + antiAiLine + proactiveLine + closureLine + stickerLine + stickerMatchLine + replyLine + statusLine + wakeLine + memoryLine + participationLine + fishGuardLine + tokenGuardLine + preSleepLine;
     lastWakePromptMeta = {
       role: roleLine.length,
       identity: identityLine.length,
@@ -15279,6 +15297,7 @@ async function main() {
       provenance: provenanceLine.length,
       admin: adminLine.length,
       bili: biliLine.length,
+      douyin: douyinLine.length,
       memory: memoryCardLine.length,
       voice: voiceLine.length,
       token: tokenLine.length,
@@ -18060,6 +18079,44 @@ process.on('uncaughtException', (error) => {
   process.exit(1);
 });
 process.on('exit', () => releaseLock());
+
+// 抖音：自主观看被安全验证拦下时提醒主人。
+// 插件遇到验证只把状态写进它自己的 state/watch-state.json，自己不发任何消息、设置页也没有提示；
+// 主人不在电脑前就一直停在那儿，所以桥接这边读文件、发一条私聊，同一个「这一次停下」只提醒一次。
+{
+  const douyinVerifyStateDir = douyinVerify.resolveStateDir({
+    fallback: path.join(os.homedir(), '.dsh', 'profiles', 'desktop', 'node_modules', 'dsh-douyin-browser-local', 'state')
+  });
+  const douyinVerifySeen = path.join(PLATFORM_STATE_DIR, 'douyin-verify-notice.json');
+  const sendOwnerPrivate = async (content) => {
+    // 这段在 main() 之外，拿不到那份 cfg；每发一次现读 config.json（ownerQQ / token 都可能被设置页改）。
+    const file = readConfigObject(path.join(ROOT, 'config.json'));
+    const owner = String(file?.ownerQQ ?? '').trim();
+    if (!/^\d+$/.test(owner)) throw new Error('未配置 ownerQQ');
+    const httpUrl = String(file?.snowluma?.httpUrl || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const accessToken = String(file?.snowluma?.accessToken ?? '').trim();
+    const res = await fetch(`${httpUrl}/send_private_msg`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {})
+      },
+      body: JSON.stringify({ user_id: Number(owner), message: [{ type: 'text', data: { text: content } }] }),
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  };
+  const tick = () => {
+    void douyinVerify
+      .checkVerifyNotice({ stateDir: douyinVerifyStateDir, seenFile: douyinVerifySeen, sendPrivate: sendOwnerPrivate, log })
+      .catch((error) => log(`[抖音] 验证提醒检查失败：${error?.message ?? error}`));
+  };
+  const timer = setInterval(tick, 60_000);
+  timer.unref?.();
+  // 启动 5 秒后先看一次：刚重启桥接时如果已经卡着，也能马上知道。
+  setTimeout(tick, 5_000).unref?.();
+}
+
 
 main().catch((error) => {
   console.error('[bridge] 启动失败:', error);
