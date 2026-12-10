@@ -1,4 +1,4 @@
-# 抖音插件本机补丁
+﻿# 抖音插件本机补丁
 
 给上游原版 `dsh-douyin-browser-local`（`LockyBee/dsh-douyin-agent` tag `v1.5.0`）打几处小改动，不维护 fork。
 
@@ -29,7 +29,9 @@ node apply.mjs --dir <插件目录>   # 一般不用给：默认自动扫 ~/.dsh
 node apply.mjs --force      # 新增文件已存在但内容不同时才覆盖（默认只提示不动）
 ```
 
-补丁前后要把原文件备份成 `*.orig`，所以 `--restore` 一定回得去。
+补丁前后要把原文件备份成 `*.orig`，所以 `--restore` 一定回得去（新增的 `watch-from-schedule.mjs` 也会一起删掉，除非本机改过它）。
+
+版本守门：脚本先读插件 `package.json`，不是 **1.5.0** 就直接退出（退出码 2），不打任何补丁。
 
 ## 注意
 

@@ -95,6 +95,7 @@ target = dsh-douyin-browser-local@github:LockyBee/dsh-douyin-agent#v1.5.0
 
 - 有「（待打）」→ 再跑一次不带 --check 的，然后 --check 确认。
 - 有「（对不上）」→ 插件版本不对，停下来贴给我，**不要自己改补丁脚本、不要用 --force**。
+- 退出码 2 + 「✗ 插件版本是 X，补丁只支持 1.5.0」→ 装错版本，卸掉重装 1.5.0 再来。
 - 脚本会自己扫 ~/.dsh/profiles/*/node_modules 找插件目录。
   找不到就用 node patches/douyin/apply.mjs --dir <插件目录>。
 

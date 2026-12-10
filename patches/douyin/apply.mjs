@@ -109,18 +109,39 @@ const PATCHES = [
 
 // 新增文件（不是替换，是整份放进去）：仓库 files/<名字> → 插件目录/<名字>
 const NEW_FILES = ['watch-from-schedule.mjs'];
+// 补丁是按这个版本的源码写的，对不上就别硬打。
+const EXPECT_VERSION = '1.5.0';
 
 function main() {
   const dir = findDir();
-  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
   console.log(`插件目录：${dir}`);
   console.log(`版本：${pkg.name} ${pkg.version}`);
+
+  // 补丁是按 1.5.0 的源码写的：版本不对就明确停下，别让用户对着一堆「找不到锚点」猜。
+  if (EXPECT_VERSION && pkg.version !== EXPECT_VERSION && !flag('--restore')) {
+    console.log(`\n✗ 插件版本是 ${pkg.version}，补丁只支持 ${EXPECT_VERSION}。`);
+    console.log('  先卸掉抖音插件，按文档重装 1.5.0 再跑本脚本。不要用 --force 硬打。');
+    process.exitCode = 2;
+    return;
+  }
 
   if (flag('--restore')) {
     for (const [file] of new Map(PATCHES.map(p => [p[0], p])).values()) {
       const target = path.join(dir, file), backup = `${target}.orig`;
       if (fs.existsSync(backup)) { fs.copyFileSync(backup, target); console.log(`已还原 ${file}`); }
       else console.log(`跳过 ${file}（没有 .orig）`);
+    }
+    // 新增文件也要收回：否则回滚后插件里留着一个没人引用的孤儿文件，
+    // 再跑 --check 会显示「已存在且一致」，看起来像没回滚干净。
+    for (const name of NEW_FILES) {
+      const target = path.join(dir, name), src = path.join(HERE, 'files', name);
+      if (!fs.existsSync(target)) continue;
+      const have = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
+      const want = fs.existsSync(src) ? fs.readFileSync(src, 'utf8').replace(/\r\n/g, '\n') : null;
+      if (want !== null && have !== want) { console.log(`保留 ${name}（内容与仓库不同，像是本机改过，没删）`); continue; }
+      fs.rmSync(target);
+      console.log(`已删除 ${name}（补丁新增的文件）`);
     }
     return;
   }

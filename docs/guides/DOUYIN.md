@@ -1,4 +1,4 @@
-# 抖音子系统（DOUYIN）
+﻿# 抖音子系统（DOUYIN）
 
 > 状态：✅ 有效（对应抖音插件 `dsh-douyin-browser-local` 1.5.0 + `patches/douyin/`）
 > 相关：[AGENT-INSTALL-ALL.md](AGENT-INSTALL-ALL.md) 第二遍第 7 步 · [ARCHITECTURE.md](ARCHITECTURE.md) · [PRIVACY.md](PRIVACY.md)
@@ -44,7 +44,7 @@ node patches/douyin/apply.mjs --restore # 用 *.orig 还原
 ```
 
 脚本会自己扫 `~/.dsh/profiles/*/node_modules/` 找插件目录，也可以用 `--dir <目录>` 或
-环境变量 `DOUYIN_PLUGIN_DIR` 指定。**版本必须是 1.5.0**，否则锚点对不上会报「（对不上）」。
+环境变量 `DOUYIN_PLUGIN_DIR` 指定。**版本必须是 1.5.0**：脚本会先读 `package.json` 的版本，不是 1.5.0 就直接退出（退出码 2，提示「补丁只支持 1.5.0」），不会硬打。
 
 成功判据：`检查完成：已打 16 处，待打 0 处，异常 0 处。`（16 处 + 1 个新增文件）
 
