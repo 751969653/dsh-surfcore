@@ -92,10 +92,11 @@ docs/
 | `INSTALL.md` | 从零安装全流程 |
 | `DSH_SETUP.md` | preset 与 MCP 怎么挂进 DSH |
 | `AGENT-INSTALL-PROMPT.md` | 把安装工作交给 AI 的指令块 |
+| `AGENT-INSTALL-INCREMENT.md` | 已装过的人增量加抖音插件 |
 | `ARCHITECTURE.md` | 总纲：进程/分层/数据流/重启矩阵 |
 | `DATA-AND-CONFIG.md` | 三份配置 + 状态文件全表 |
 | `MODULE-BRIDGE.md` / `MODULE-CORE-A.md` / `MODULE-CORE-B.md` / `MODULE-PLUGIN.md` | 逐段读代码的分册（带 `文件:行号`） |
-| `SUBSYSTEM-BILI.md` / `SUBSYSTEM-VOICE.md` / `SUBSYSTEM-PET.md` | 三个子系统 |
+| `SUBSYSTEM-BILI.md` / `SUBSYSTEM-VOICE.md` / `SUBSYSTEM-PET.md` / `DOUYIN.md` | 四个子系统 |
 | `SECURITY_BASELINE.md` / `PRIVACY.md` / `PERMISSIONS.md` / `BOUNDARIES.md` | 安全与边界 |
 
 规则：**根目录只留 `README.md` / `README.en.md` / `RULES.md` / `AGENTS.md` 四个文档**，其余一律进 `docs/` 对应子目录，并在 [README.md](README.md) 索引里登记一行。

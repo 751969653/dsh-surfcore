@@ -20,13 +20,16 @@
 
 ## 让 DSH 自己装（也可以只发一条链接）
 
-**想连 QQ 陪伴那一整套一起装**（11 个第三方插件 + 5 个补丁 + 配置）→
+**想连 QQ 陪伴那一整套一起装**（12 个第三方插件 + 6 套补丁 + 配置，含抖音）→
 第一遍只需要把下面这一句发给 DSH：
 
 > 读一下 https://raw.githubusercontent.com/751969653/dsh-surfcore/main/docs/guides/AGENT-INSTALL-ALL.md ，按里面「第一遍」那段帮我装。
 
 装完它会给你一张「需要你填的东西」清单然后停住。你**完全退出 DSH 再打开**，
 把清单里空着的填上，然后在**同一个对话里**接着贴「第二遍」那段（文档里有），它会配完。
+
+> **已经装过、只想加抖音？** 用 [docs/guides/AGENT-INSTALL-INCREMENT.md](docs/guides/AGENT-INSTALL-INCREMENT.md)，
+> 把里面那段整段贴给 AI 就行，不用重装、不用重跑 `setup-dsh`。
 
 > **为什么给 `raw.githubusercontent.com` 而不是 `github.com/.../blob/...`**：
 > blob 那个地址是 GitHub 的 HTML 页面，AI 抓下来是一整页网页，正文混在导航、

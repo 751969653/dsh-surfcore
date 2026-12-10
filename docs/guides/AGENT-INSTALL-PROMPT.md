@@ -23,7 +23,7 @@
 
 ```
 帮我在这台 Windows 机器上装一整套 QQ 陪伴 AI（代号「大肥鱼」）。
-这是 11 个第三方插件 + 1 个主程序 SurfCore 的组合。
+这是 12 个第三方插件 + 1 个主程序 SurfCore 的组合（第 12 个是抖音，可选但默认装）。
 
 【这一遍只做「装」和「列清单」，最后再提一句可选增强。装完把清单给我、提完那 3 条，然后停，不要往下配任何东西。】
 
@@ -81,10 +81,11 @@
 再确认 DSH 版本是 0.2.1-rc.2 或更新（设置 → 关于）。
 （不查 SnowLuma，它属于第二遍。）
 
-==================== 第 1 步：装 11 个第三方插件 ====================
+==================== 第 1 步：装 12 个第三方插件 ====================
 
-用 plugin_manager，action=install_bundle，target 依次用下面这 11 个。
-**顺序不要改**（第 7、8、11 个后面要打补丁，补丁按这些版本写）：
+用 plugin_manager，action=install_bundle，target 依次用下面这 12 个。
+**顺序不要改**（第 3、7、8、11 个后面要打补丁，补丁按这些版本写；
+第 12 个抖音插件后面要单独打它自己的一套补丁）：
 
   1.  dsh-meme@0.1.86
   2.  dsh-memewiki@github:thawline/dsh-memewiki#588ec315a3c231e38e59ee00a79316d8eea2b3cb
@@ -97,12 +98,16 @@
   9.  dsh-fish-ears@github:751969653/dsh-fish-ears
   10. dsh-fish-mouth@github:751969653/dsh-fish-mouth
   11. universal-body-clock@github:zxhahhhh/universal-body-clock
+  12. dsh-douyin-browser-local@github:LockyBee/dsh-douyin-agent#v1.5.0
 
 - 版本是 pin 死的，不要顺手升到最新（后面补丁按这些版本写）。
+- 第 12 个抖音插件**必须 1.5.0 这个 tag**，它的补丁按 1.5.0 写。
+  它只能在 Windows 上跑，要本机装了 Microsoft Edge（它驱动 Edge 开抖音网页版）。
 - 报「版本不满足 DSH 要求」就把报错原文贴给我，不要自己改版本号。
 - plugin_manager 不在工具列表里的话，改用界面装（设置 → 插件 → 添加插件），
   做完告诉我你用了哪种方式。
-- 装完 list_bundles 确认这 11 个都在且 enabled=true。
+- 装完 list_bundles 确认这 12 个都在且 enabled=true。
+- 抖音装完**先不要打开、先不要登录**，等我第二遍说。
 
 ==================== 第 2 步：装主程序 SurfCore ====================
 
@@ -134,17 +139,23 @@
 往 cordis.patch.yml 写 6 个 MCP、把 surfcore 接进 profile、尝试 dsh plugin install。
 最后出现 "Done. Restart DSH" 就算成功。
 
-==================== 第 4 步：打 5 个补丁 ====================
-
-  node patches/apply-patches.mjs
+==================== 第 4 步：打补丁（5 个通用 + 抖音 1 套） ====================
 
 先跑一次只检查不改文件：
   node patches/apply-patches.mjs --check
 
 必须 5 行全「已打补丁」或「已就绪」，最后一行「全部就绪」。
 有「对不上」或「目标文件不存在」就贴给我 —— 说明那个包没装上或版本不对。
+要打就打：node patches/apply-patches.mjs
 
-（补丁是打在 profile 的 node_modules 上的，以后每次重装依赖都要重跑。）
+抖音那套是单独脚本，会自己找插件目录，不用给路径：
+
+  node patches/douyin/apply.mjs --check     （只查）
+  node patches/douyin/apply.mjs             （打）
+
+成功判据：「检查完成：已打 16 处，待打 0 处，异常 0 处。」
+有「（对不上）」= 抖音插件不是 1.5.0，停下来贴给我，别自己改补丁脚本。
+（补丁是打在 profile 的 node_modules 上的，以后每次重装依赖两套都要重跑。）
 
 ==================== 第 5 步：写基础配置（只填 A 类答案） ====================
 
@@ -244,7 +255,7 @@ snowluma 那一段保持 config.example.json 的默认值不动 —— 属于第
 
 【清单之后：顺便提一句（正文，不要做成勾选项）】
 **这一段要在下面「收尾三件事」之前说完**，不要跳过。
-这一遍的 11 个插件之外还有几个通用增强，跟「大肥鱼」没关系，装不装都行。
+这一遍的 12 个插件之外还有几个通用增强，跟「大肥鱼」没关系，装不装都行。
 在清单之后用一段正文提一下，不要弹窗、不要做成勾选项、不要等我回答。
 只提这 3 件事：
   · dsh-cost-meter —— 花多少钱：本会话成本、当日费用、历史记录、
@@ -316,6 +327,8 @@ snowluma 那一段保持 config.example.json 的默认值不动 —— 属于第
 【2. 确认补丁还在】
 在安装路径下：node patches/apply-patches.mjs --check
 必须「全部就绪」。被重启或重装冲掉了就跑一次不带 --check 的，再 --check 确认。
+抖音那套单独查：node patches/douyin/apply.mjs --check
+必须「已打 16 处，待打 0 处，异常 0 处」。
 
 【3. 写四个配置文件】（每个改之前先备份成 .bak-<日期>）
   · <安装路径>\config.json            —— 这步只补 SnowLuma 段，等第 6 步再填
@@ -367,17 +380,50 @@ snowluma 那一段保持 config.example.json 的默认值不动 —— 属于第
   同时写进 %USERPROFILE%\.dsh\fish-mouth\config.json 的 snowlumaToken。
   写完告诉我「连接信息已自动写入」，把 wsUrl/httpUrl 给我看一眼（token 不要贴）。
 
-【7. 验证】
-让我去群里 @ 她，或者私聊发一句。有反应进第 8 步；
+【7. 抖音插件初始化（可选，但默认做）】
+抖音是「她自己刷抖音」那条线，不配也能用，配了才有。
+  7.1 补丁确认见上面【2】。
+  7.2 写 <抖音插件目录>\state\video-policy.json（目录不存在就建）：
+      {"version":1,"timeZone":"Asia/Shanghai","enabled":true,
+       "windows":["00:00-24:00"],"dailyMinutes":60,"dailyRequests":120,
+       "scheduleDriven":true}
+      scheduleDriven=true = 跟日程插件当天生成的日程走（确定性抽签，同一天固定）。
+      dailyMinutes/dailyRequests 是每日上限，别调大：实测 15 分钟 61 次请求就触发抖音安全验证。
+  7.3 同目录 state\share-policy.json：
+      {"version":1,"enabled":true,"dailyLimit":5}
+      （0–50，两次分享强制隔 2 小时，只发给许可名单里的人。）
+  7.4 在安装路径跑 node scripts/build-bridge-db.mjs
+      把 SnowLuma 的 QQ 消息导进 ~/.dsh/douyin-browser/qq-bridge（默认只导群聊，
+      要私聊加 --include-private，只要最近 N 天加 --since-days N）。
+      找不到 SnowLuma 消息库就跳过并告诉我，别自己去别处翻数据库。
+  7.5 在安装路径跑 node scripts/sync-persona.mjs
+      把 QQ 人格卡的手编区合进抖音的 role-card.md（生成区不动）。
+      --check 只看不写，--restore 回滚。报「找不到 QQ 人格原件」就跳过并告诉我。
+  7.6 可选（只有耳朵配好了才做）：抖音插件目录 media\.env 写
+      DOUYIN_MEDIA_WHISPER_URL=http://127.0.0.1:8771/v1/audio/transcriptions
+      media\settings.local.json 写 {"enabled":true,"backend":"local-whisper"}
+      并确认 ~/.dsh/fish-ears/config.json 的 serverEnabled=true、serverPort=8771。
+  7.7 登录只能我本人做：你调 douyin_open，会弹专用 Edge 窗口，我自己扫码。
+      不许替我登录、不许代扫码、不许读我的抖音账号或 Cookie。
+      我登录完你调 douyin_status 确认页面在抖音且已登录。
+  7.8 许可好友只能我在 设置 → 抖音 → 好友互动 里自己勾，
+      你不许去改 state\chat-policy.json 的 allowlist（条目要身份核对证据，编的会被拒）。
+  7.9 只读验证：douyin_video_limits_status / douyin_status / douyin_watch_status。
+      报错就贴原文，不要改代码、不要重试到触发安全验证。
+
+【8. 验证】
+让我去群里 @ 她，或者私聊发一句。有反应进第 9 步；
 没反应先看 设置 → SurfCore → 控制台 有没有「未连接」，把报错原文贴给我。
 语音也验一下：让我发一条语音，看耳朵能不能转写；再让她回一条，看嘴能不能出声。
 
-【8. 收尾】
-说一句「全部配完了」，然后**明确告诉我只剩这两件事要我自己做**：
+【9. 收尾】
+说一句「全部配完了」，然后**明确告诉我只剩这三件事要我自己做**：
   1. QQ 扫码（如果第 6 步 SnowLuma 还没登录）：在 SnowLuma 界面里扫码登录。
   2. B站扫码：DSH → 设置 → SurfCore → B站 → 扫码登录。
      不接 B站 也没有 B站 相关功能，其它照常。
-除了这两件，其它都配好了。不要再列一堆可选项给我。
+  3. 抖音扫码 + 许可好友（第 7.7 / 7.8 步）：Edge 窗口里登录抖音；
+     要开私信自动回复再自己去设置里勾许可。
+除了这三件，其它都配好了。不要再列一堆可选项给我。
 
 【约束】
 - 不要把 SnowLuma 打包、安装、自动登录或代扫码（EULA §5.4 禁止）
@@ -400,15 +446,15 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/751
 ## 这张图记住就行
 
 ```
-第一遍：问 A1–A4 → 装 11 个插件 → clone SurfCore → npm install
-        → setup-dsh → 打补丁 → 写 config.json → 吐「需要你填的东西」→ 停
+第一遍：问 A1–A4 → 装 12 个插件 → clone SurfCore → npm install
+        → setup-dsh → 打两套补丁 → 写 config.json → 吐「需要你填的东西」→ 停
                               ↓
         你自己：完全退出 DSH 再打开 + 把清单里空着的填上
                               ↓
 第二遍：贴清单 → 核 MCP/补丁 → 写 4 个配置 → 装 ffmpeg/Python/语音包/模型
-        → 拉起语音链 → 摸 SnowLuma token → 群里 @ 她验证
+        → 拉起语音链 → 摸 SnowLuma token → 抖音初始化 → 群里 @ 她验证
                               ↓
-        你自己：QQ 扫码（如需）+ B站 扫码（可选）
+        你自己：QQ 扫码（如需）+ B站 扫码（可选）+ 抖音扫码（可选）
 ```
 
 ## 没有 git 怎么办
