@@ -113,8 +113,22 @@ const NEW_FILES = ['watch-from-schedule.mjs'];
 const EXPECT_VERSION = '1.5.0';
 
 function main() {
-  const dir = findDir();
-  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
+  let dir;
+  try {
+    dir = findDir();
+  } catch (error) {
+    console.log(`\n✗ ${error.message}`);
+    process.exitCode = 2;
+    return;
+  }
+  const pkgPath = path.join(dir, 'package.json');
+  if (!fs.existsSync(pkgPath)) {
+    console.log(`\n✗ ${dir} 下面没有 package.json，这不像是抖音插件的安装目录。`);
+    console.log('  用 --dir 指到 .../node_modules/dsh-douyin-browser-local 再试。');
+    process.exitCode = 2;
+    return;
+  }
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8').replace(/^\uFEFF/, ''));
   console.log(`插件目录：${dir}`);
   console.log(`版本：${pkg.name} ${pkg.version}`);
 
