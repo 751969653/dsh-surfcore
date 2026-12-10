@@ -1,4 +1,4 @@
-﻿# 抖音子系统（DOUYIN）
+# 抖音子系统（DOUYIN）
 
 > 状态：✅ 有效（对应抖音插件 `dsh-douyin-browser-local` 1.5.0 + `patches/douyin/`）
 > 相关：[AGENT-INSTALL-ALL.md](AGENT-INSTALL-ALL.md) 第二遍第 7 步 · [ARCHITECTURE.md](ARCHITECTURE.md) · [PRIVACY.md](PRIVACY.md)
@@ -40,7 +40,7 @@ DSH ──(douyin_* 工具)──> 抖音插件（DSH 插件进程）
 ```powershell
 node patches/douyin/apply.mjs --check   # 只看状态（不改文件）
 node patches/douyin/apply.mjs           # 打（幂等，重复跑不叠加）
-node patches/douyin/apply.mjs --restore # 用 *.orig 还原
+node patches/douyin/apply.mjs --restore # 用 *.orig 还原（补丁新增的文件也一并收回）
 ```
 
 脚本会自己扫 `~/.dsh/profiles/*/node_modules/` 找插件目录，也可以用 `--dir <目录>` 或
